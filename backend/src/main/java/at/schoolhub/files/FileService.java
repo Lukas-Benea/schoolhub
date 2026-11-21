@@ -30,8 +30,15 @@ public class FileService {
         }
     }
 
-    /** Muss in einer Transaktion laufen. */
-    public StoredFile save(Long classroomId, Long folderId, Long announcementId, AppUser uploader, FileUpload upload) {
+    /** Eine gespeicherte Upload-Datei, bevor sie einem Datensatz zugeordnet wird. */
+    public record Stored(String name, String contentType, long size, String key) {
+    }
+
+    /**
+     * Legt eine hochgeladene Datei im Speicher ab. Muss in einer Transaktion laufen: scheitert sie,
+     * wird die Datei wieder entfernt.
+     */
+    public Stored store(FileUpload upload) {
         checkSize(upload);
         long size = upload.size(); // vor dem Verschieben lesen – danach gibt es die Temp-Datei nicht mehr
         String name = ContentTypes.cleanName(upload.fileName());
@@ -39,6 +46,22 @@ public class FileService {
         afterCompletion(committed -> {
             if (!committed) storage.delete(key);
         });
+        return new Stored(name, ContentTypes.forName(name), size, key);
+    }
+
+    /** Entfernt eine Datei von der Platte, sobald die Transaktion erfolgreich war. */
+    public void deleteAfterCommit(String key) {
+        afterCompletion(committed -> {
+            if (committed) storage.delete(key);
+        });
+    }
+
+    /** Muss in einer Transaktion laufen. */
+    public StoredFile save(Long classroomId, Long folderId, Long announcementId, AppUser uploader, FileUpload upload) {
+        Stored stored = store(upload);
+        String name = stored.name();
+        long size = stored.size();
+        String key = stored.key();
 
         StoredFile f = new StoredFile();
         f.classroomId = classroomId;
@@ -46,7 +69,7 @@ public class FileService {
         f.announcementId = announcementId;
         f.uploader = uploader;
         f.originalName = name;
-        f.contentType = ContentTypes.forName(name);
+        f.contentType = stored.contentType();
         f.sizeBytes = size;
         f.storageKey = key;
         f.persist();
@@ -57,12 +80,11 @@ public class FileService {
     public void delete(StoredFile f) {
         String key = f.storageKey;
         f.delete();
-        afterCompletion(committed -> {
-            if (committed) storage.delete(key);
-        });
+        deleteAfterCommit(key);
     }
 
-    private void afterCompletion(java.util.function.Consumer<Boolean> action) {
+    /** Führt Code nach Ende der laufenden Transaktion aus ({@code true} = erfolgreich). */
+    public void afterCompletion(java.util.function.Consumer<Boolean> action) {
         tx.registerInterposedSynchronization(new Synchronization() {
             @Override
             public void beforeCompletion() {

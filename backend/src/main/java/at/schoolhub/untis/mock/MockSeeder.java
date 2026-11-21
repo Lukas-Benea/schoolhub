@@ -1,5 +1,9 @@
 package at.schoolhub.untis.mock;
 
+import at.schoolhub.chat.Chat;
+import at.schoolhub.chat.ChatMessage;
+import at.schoolhub.chat.ChatParticipant;
+import at.schoolhub.chat.ChatRead;
 import at.schoolhub.classroom.Announcement;
 import at.schoolhub.classroom.AnnouncementComment;
 import at.schoolhub.classroom.ClassRole;
@@ -74,6 +78,7 @@ public class MockSeeder {
             }
         }
         seedContent(school);
+        seedChats(school);
         LOG.info("Demo-Schule bereit (Klassenräume, Mitglieder, Beispielinhalte).");
     }
 
@@ -170,6 +175,86 @@ public class MockSeeder {
         Classroom c4a = Classroom.find(school, "4AHITM").orElseThrow();
         announcement(c4a, u.get("STE"), "Willkommen im Klassenraum der 4AHITM! Hier findet ihr ab jetzt alle Infos und Unterlagen.",
                 true, days(12));
+    }
+
+    // ── Beispiel-Chats ────────────────────────────────────────
+
+    private void seedChats(String school) {
+        if (ChatMessage.count() > 0) return;
+        AppUser mia = byName(school, MockSchool.usernameFor("Mia Gruber"));
+        AppUser jonas = byName(school, MockSchool.usernameFor("Jonas Mayer"));
+        AppUser emma = byName(school, MockSchool.usernameFor("Emma Wimmer"));
+        AppUser paul = byName(school, MockSchool.usernameFor("Paul Lechner"));
+        AppUser huber = byName(school, MockSchool.teacherUsername("HUB"));
+        AppUser wagner = byName(school, MockSchool.teacherUsername("WAG"));
+        Classroom c4b = Classroom.find(school, "4BHITM").orElseThrow();
+
+        Chat group = Chat.forClassroom(c4b.id).orElseGet(() -> {
+            Chat c = new Chat();
+            c.type = Chat.Type.GROUP;
+            c.classroomId = c4b.id;
+            c.persist();
+            return c;
+        });
+        msg(group, jonas, "Hat jemand die Angabe für die POS-Übung 7? Finde sie nicht.", ago(2, 18, 20));
+        msg(group, emma, "Liegt im Klassenraum unter Dateien, Ordner POS 🙂", ago(2, 18, 24));
+        msg(group, paul, "Danke! Weiß jemand, ob morgen der AM-Test ist?", ago(2, 19, 2));
+        ChatMessage miaLast = msg(group, mia, "Nein, die Schularbeit ist erst nächste Woche. Stoff steht in der Ankündigung von Frau Wagner.", ago(2, 19, 5));
+        read(group, mia, miaLast);
+        msg(group, jonas, "Klassenfoto ist am Montag in der 3. Stunde, bitte alle pünktlich 📸", Instant.now().minus(Duration.ofMinutes(70)));
+
+        Chat dm = direct(huber, mia);
+        msg(dm, huber, "Hallo Mia, kannst du mir bis Freitag noch den Projektauftrag eurer Gruppe schicken?", ago(1, 14, 10));
+        ChatMessage reply = msg(dm, mia, "Ja, mache ich. Wir schicken ihn morgen.", ago(1, 15, 42));
+        read(dm, huber, reply);
+        read(dm, mia, reply);
+        msg(dm, huber, "Danke! Bitte als PDF.", Instant.now().minus(Duration.ofHours(3)));
+
+        Chat dm2 = direct(jonas, mia);
+        msg(dm2, jonas, "Kommst du morgen zur Lerngruppe in der Bibliothek?", Instant.now().minus(Duration.ofMinutes(25)));
+
+        Chat dm3 = direct(wagner, huber);
+        msg(dm3, wagner, "Thomas, tauschen wir am Donnerstag die 3. Stunde? Ich hätte gern die Doppelstunde für die Schularbeit.", ago(1, 9, 30));
+    }
+
+    private Chat direct(AppUser a, AppUser b) {
+        return Chat.direct(a.id, b.id).orElseGet(() -> {
+            Chat c = new Chat();
+            c.type = Chat.Type.DIRECT;
+            c.directKey = Chat.directKey(a.id, b.id);
+            c.persist();
+            ChatParticipant.of(c.id, a.id).persist();
+            ChatParticipant.of(c.id, b.id).persist();
+            return c;
+        });
+    }
+
+    private ChatMessage msg(Chat c, AppUser from, String body, Instant at) {
+        ChatMessage m = new ChatMessage();
+        m.chatId = c.id;
+        m.sender = from;
+        m.body = body;
+        m.createdAt = at;
+        m.persist();
+        c.lastMessageAt = at;
+        read(c, from, m);
+        return m;
+    }
+
+    private void read(Chat c, AppUser who, ChatMessage upTo) {
+        ChatRead r = ChatRead.findById(new ChatParticipant.Key(c.id, who.id));
+        if (r == null) {
+            r = new ChatRead();
+            r.id = new ChatParticipant.Key(c.id, who.id);
+        }
+        r.lastReadId = Math.max(r.lastReadId, upTo.id);
+        r.persist();
+    }
+
+    /** Vor {@code days} Tagen um hh:mm (Schulzeit Wien). */
+    private static Instant ago(int days, int hour, int minute) {
+        return java.time.LocalDate.now(java.time.ZoneId.of("Europe/Vienna")).minusDays(days)
+                .atTime(hour, minute).atZone(java.time.ZoneId.of("Europe/Vienna")).toInstant();
     }
 
     private AppUser byName(String school, String username) {
