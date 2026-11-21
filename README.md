@@ -4,14 +4,14 @@
 Klassenkommunikation (wie Teams) und Abgaben (wie Moodle) in einer App: am Desktop und am Handy,
 hell und dunkel.
 
-> Status: **Stufe 2 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite, Stundenplan
-> und Klassenräume mit Ankündigungen und Dateien.
+> Status: **Stufe 3 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite, Stundenplan,
+> Klassenräume mit Ankündigungen und Dateien sowie Chats in Echtzeit.
 > Was noch kommt, steht in der [Roadmap](ROADMAP.md).
 
 <!-- Screenshots: Bilder in docs/screenshots/ ablegen, dann die Platzhalter ersetzen -->
-| Heute | Stundenplan | Klassenraum | Handy |
-|---|---|---|---|
-| ![Heute-Startseite](docs/screenshots/heute.png) | ![Wochenansicht](docs/screenshots/stundenplan.png) | ![Klassenraum](docs/screenshots/klassenraum.png) | ![Tagesansicht am Handy](docs/screenshots/mobil.png) |
+| Heute | Stundenplan | Klassenraum | Chat | Handy |
+|---|---|---|---|---|
+| ![Heute-Startseite](docs/screenshots/heute.png) | ![Wochenansicht](docs/screenshots/stundenplan.png) | ![Klassenraum](docs/screenshots/klassenraum.png) | ![Klassenchat](docs/screenshots/chat.png) | ![Tagesansicht am Handy](docs/screenshots/mobil.png) |
 
 ---
 
@@ -32,6 +32,9 @@ hell und dunkel.
   Anhängen, Kommentaren und angepinnten Beiträgen, eine Dateiablage mit Ordnern, Drag & Drop und
   Vorschau (PDF, Bilder, Text) sowie eine Mitgliederliste. Lehrkräfte ernennen Klassensprecher:innen,
   die dann ebenfalls posten dürfen. Neues ist in der Navigation und auf der Startseite markiert.
+- **Chats in Echtzeit**: Klassenchat für jede Klasse und Einzelchats (Schüler:innen, Lehrkräfte,
+  untereinander). Mit Lesebestätigung, „… schreibt“-Anzeige, Online-Punkt, Bildern und Dateien,
+  Suche über alle Chats und automatischem Wiederverbinden. Läuft über WebSockets.
 - **Demo-Modus**: eine erfundene Beispielschule (HTL, vier Klassen, 13 Lehrkräfte, Vertretungen
   und Entfälle jede Woche, Klassenlisten, Beispiel-Ankündigungen und Unterlagen). So lässt sich die
   App ganz ohne Untis-Zugang vorführen.
@@ -93,7 +96,7 @@ Untis-Sitzung selbst neu anmelden kann. Sie erreichen nie das Frontend und stehe
 | API-Dokumentation (Swagger UI) | – | http://localhost:8081/api/docs |
 
 ```bash
-cd backend && mvn test        # 88 Tests: Untis-Client (WireMock), Cache, Auth, Stundenplan, Klassenräume, Dateien …
+cd backend && mvn test        # 104 Tests: Untis-Client (WireMock), Cache, Auth, Stundenplan, Klassenräume, Dateien, Chats inkl. WebSocket …
 ```
 
 ```bash
@@ -103,7 +106,7 @@ cd frontend && npx ng test --watch=false
 ## Architektur
 
 ```
-Browser / Handy ──► nginx (frontend) ──/api──► Quarkus (backend) ──► PostgreSQL
+Browser / Handy ──► nginx (frontend) ──/api, /ws──► Quarkus (backend) ──► PostgreSQL
                                                     │        └──► Dateien (Volume)
                                                     └──► WebUntis JSON-RPC  (oder Mock)
 ```
@@ -111,7 +114,7 @@ Browser / Handy ──► nginx (frontend) ──/api──► Quarkus (backend)
 - **Frontend**: Angular 22 mit Standalone Components, Signals und neuem Control Flow. Eigenes
   Design-System mit CSS-Variablen, Dark Mode, lokal gebündelte Schrift (keine Anfragen an
   Google Fonts).
-- **Backend**: Quarkus 3 (Java 21), REST, Hibernate ORM mit Panache, Flyway, SmallRye JWT.
+- **Backend**: Quarkus 3 (Java 21), REST, WebSockets Next, Hibernate ORM mit Panache, Flyway, SmallRye JWT.
 - **Untis**: `UntisGateway` mit zwei Umsetzungen, `RealUntisGateway` (JSON-RPC: `authenticate`,
   `getTimetable`, `getSubjects`, `getTeachers`, `getRooms`, `logout`) und `MockUntisGateway`.
   Welche aktiv ist, entscheidet `UNTIS_MODE`.
@@ -137,6 +140,9 @@ schoolhub/
 - Die Beispielschule und alle Namen im Demo-Modus sind erfunden.
 - Im echten Untis-Modus erscheinen Mitschüler:innen im Klassenraum erst, wenn sie sich einmal bei
   SchoolHub angemeldet haben, denn Untis gibt Schülerkonten keine Klassenlisten heraus.
+- Zum Ausprobieren der Live-Chats mit zwei Konten gleichzeitig: ein Konto unter
+  http://localhost:8080 und das andere unter http://127.0.0.1:8080 anmelden. Der Browser
+  speichert die Anmeldung je Adresse getrennt.
 - Hochgeladene Dateien liegen im Docker-Volume `files-data`. `docker compose down -v` löscht sie
   zusammen mit der Datenbank.
 - SchoolHub ist ein privates Portfolio-Projekt und steht in keiner Verbindung zu Untis GmbH

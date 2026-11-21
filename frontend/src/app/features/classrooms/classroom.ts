@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { ClassroomDetail } from '../../core/api.types';
+import { ChatStore } from '../../core/chat-store.service';
 import { errorMessage } from '../../core/errors';
 import { Icon } from '../../shared/icon';
 import { AnnouncementsTab } from './announcements-tab';
@@ -20,6 +21,7 @@ type Tab = 'ankuendigungen' | 'dateien' | 'mitglieder';
 export class ClassroomPage {
   private readonly api = inject(Api);
   private readonly router = inject(Router);
+  private readonly chats = inject(ChatStore);
 
   /** Route-Parameter und Query-Parameter. */
   readonly id = input.required<string>();
@@ -29,6 +31,7 @@ export class ClassroomPage {
   protected readonly classroom = signal<ClassroomDetail | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly classroomId = computed(() => Number(this.id()));
+  protected readonly groupChat = computed(() => this.chats.byClassroom(this.classroomId()));
   protected readonly activeTab = computed<Tab>(() => {
     const t = this.tab();
     return t === 'dateien' || t === 'mitglieder' ? t : 'ankuendigungen';

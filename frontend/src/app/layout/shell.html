@@ -58,10 +58,12 @@
       <span>{{ item.label }}</span>
     </a>
   }
-  <button type="button" (click)="palette.show()">
-    <sh-icon name="search" [size]="22" />
-    <span>Suche</span>
-  </button>
+  @if (nav().length < 4) {
+    <button type="button" (click)="palette.show()">
+      <sh-icon name="search" [size]="22" />
+      <span>Suche</span>
+    </button>
+  }
   <a routerLink="/einstellungen" routerLinkActive="active">
     <sh-icon name="settings" [size]="22" />
     <span>Mehr</span>

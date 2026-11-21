@@ -8,6 +8,7 @@ import { Api } from '../core/api.service';
 import { SearchHit } from '../core/api.types';
 import { AuthService } from '../core/auth.service';
 import { ClassroomStore } from '../core/classroom-store.service';
+import { ChatStore } from '../core/chat-store.service';
 import { ThemeService } from '../core/theme.service';
 import { fmt } from '../core/dates';
 import { Icon } from '../shared/icon';
@@ -42,6 +43,7 @@ export class CommandPalette {
   private readonly auth = inject(AuthService);
   private readonly theme = inject(ThemeService);
   private readonly classrooms = inject(ClassroomStore);
+  private readonly chatStore = inject(ChatStore);
 
   readonly closed = output<void>();
 
@@ -60,6 +62,7 @@ export class CommandPalette {
       { id: 'p-heute', group: 'Seiten', icon: 'today', title: 'Heute', detail: 'Dein Tag auf einen Blick', run: go('/heute') },
       { id: 'p-plan', group: 'Seiten', icon: 'timetable', title: 'Stundenplan', detail: 'Wochen- und Tagesansicht', run: go('/stundenplan') },
       { id: 'p-klassen', group: 'Seiten', icon: 'users', title: 'Klassen', detail: 'Ankündigungen, Dateien, Mitglieder', run: go('/klassen') },
+      ...(this.auth.isAdmin() ? [] : [{ id: 'p-chats', group: 'Seiten', icon: 'message', title: 'Chats', detail: 'Klassenchat und Einzelchats', run: go('/chats') }]),
       { id: 'p-settings', group: 'Seiten', icon: 'settings', title: 'Einstellungen', detail: 'Darstellung, Fachfarben, Konto', run: go('/einstellungen') },
       {
         id: 'a-theme', group: 'Aktionen', icon: this.theme.isDark() ? 'sun' : 'moon',
@@ -74,6 +77,16 @@ export class CommandPalette {
         { id: `k-${c.id}`, group: 'Klassen', icon: 'users', title: c.name, detail: c.longName ?? 'Klassenraum', run: open() },
         { id: `k-${c.id}-d`, group: 'Klassen', icon: 'folder', title: `${c.name}: Dateien`, run: open('dateien') },
       );
+    }
+    for (const c of this.chatStore.list() ?? []) {
+      list.push({
+        id: `c-${c.id}-d`, // nur bei Suche zeigen
+        group: 'Chats',
+        icon: 'message',
+        title: c.type === 'GROUP' ? `${c.title}: Klassenchat` : `Chat mit ${c.title}`,
+        detail: c.lastMessage?.preview,
+        run: () => this.navigate(['/chats', String(c.id)]),
+      });
     }
     if (this.auth.isAdmin()) {
       list.splice(3, 0, { id: 'p-admin', group: 'Seiten', icon: 'shield', title: 'System', detail: 'Status und Untis-Verbindung', run: go('/admin') });

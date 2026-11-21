@@ -44,6 +44,7 @@ schoolhub/
 │   │   │   └── UntisCache.java        # 15-Minuten-Cache
 │   │   ├── timetable/      # Mapping → Lessons, REST, Fachfarben, Notizen
 │   │   ├── today/          # Aggregation für die Startseite
+│   │   ├── chat/           # Chats, Nachrichten, WebSocket (ChatSocket, ChatHub, Tickets)
 │   │   ├── classroom/      # Klassenräume, Mitglieder, Ankündigungen, Kommentare, Sync
 │   │   ├── files/          # Dateiablage, Speicher, Dateitypen
 │   │   ├── search/         # Daten für die Befehlspalette
@@ -59,6 +60,7 @@ schoolhub/
         │   ├── login/
         │   ├── today/
         │   ├── timetable/  # Woche, Tag, Stunden-Detail mit Farbe und Notiz
+        │   ├── chats/      # Chatliste, Unterhaltung, neuer Chat
         │   ├── classrooms/ # Klassenliste, Klassenraum mit Ankündigungen, Dateien, Mitgliedern
         │   ├── settings/
         │   └── admin/
@@ -92,7 +94,11 @@ schoolhub/
 | **announcement_comment** | id, announcement_id, author_id, body, created_at |
 | **file_folder** | id, classroom_id, parent_id, name (unique je Ebene, ohne Groß/Klein), created_by |
 | **stored_file** | id, classroom_id, folder_id, announcement_id (Anhang), uploader_id, original_name, content_type, size_bytes, storage_key (UUID-Dateiname) |
-| chat, chat_member, message, message_read | Stufe 3 |
+| **chat** | id, type (`GROUP`/`DIRECT`), classroom_id (Gruppenchat, unique), direct_key („kleinere:größere User-ID“, unique), last_message_at |
+| **chat_participant** | (chat_id, user_id) – nur Einzelchats; Gruppenchats nehmen die Mitglieder des Klassenraums |
+| **chat_read** | (chat_id, user_id), last_read_id – Lesestand für Ungelesen-Zähler und Lesebestätigungen |
+| **chat_message** | id, chat_id, sender_id, body, created_at, deleted_at |
+| **chat_attachment** | id, message_id, chat_id, original_name, content_type, size_bytes, storage_key |
 | calendar_event, reminder | Stufe 4 |
 | absence, excuse | Stufe 5 |
 | moodle_account, moodle_submission | Stufe 6 |
@@ -145,6 +151,22 @@ Alle Endpunkte unter `/api`, JSON, Auth per `Authorization: Bearer <JWT>` (auße
 
 Fremde Klassenräume antworten mit **404** (nicht 403), damit ihre IDs nicht erratbar sind.
 
+### Stufe 3
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| POST | `/api/chats/ws-ticket` | Einmal-Ticket für den WebSocket (30 s gültig) |
+| GET | `/api/chats` | eigene Chats mit letzter Nachricht und ungelesen-Zähler (Klassenchats werden bei Bedarf angelegt) |
+| GET | `/api/chats/contacts` | Personen, denen man schreiben darf |
+| POST | `/api/chats/direct` | Einzelchat öffnen oder anlegen (`{ "userId": … }`) |
+| GET | `/api/chats/{id}`, `/api/chats/{id}/messages?before=` | Chat, Nachrichten (40 pro Seite) und Lesestände |
+| POST | `/api/chats/{id}/messages` | Nachricht senden (multipart: `body`, `files`) |
+| POST | `/api/chats/{id}/read` | Lesestand setzen (`{ "lastReadId": … }`) |
+| DELETE | `/api/chat-messages/{id}` | eigene Nachricht löschen |
+| GET | `/api/chats/search?q=` | Volltextsuche (ab 2 Zeichen) in eigenen Chats |
+| GET | `/api/chat-files/{id}/content` | Anhang (nur für Chat-Mitglieder) |
+| WS | `/ws/chat?ticket=…` | Live-Ereignisse |
+
 ### Später (Auszug)
 `/api/chats/**` + `ws /ws/chat` · `/api/calendar/**` · `/api/absences/**` · `/api/moodle/**` · `/api/push/**` · `/api/tools/**` · `/api/ical/{token}.ics`
 
@@ -160,6 +182,21 @@ Fremde Klassenräume antworten mit **404** (nicht 403), damit ihre IDs nicht err
   | anpinnen, fremde Inhalte löschen, Klassensprecher:innen ernennen | ✓ | – | – |
 
 - **Dateien:** liegen unter einem zufälligen UUID-Namen in `FILES_DIR` (Docker-Volume `files-data`), der Originalname steht nur in der Datenbank. Platte und Datenbank bleiben konsistent: neue Dateien werden bei einem Rollback wieder entfernt, gelöschte erst nach dem Commit. Ausgeliefert wird mit `X-Content-Type-Options: nosniff`; im Browser angezeigt werden nur PDF, Bilder (ohne SVG), Text, Audio und Video, alles andere wird heruntergeladen.
+
+## Chats (Stufe 3)
+
+```
+Client ──POST /api/chats/ws-ticket──► Backend (Ticket, 30 s, einmalig)
+Client ──WS /ws/chat?ticket=…───────► ChatSocket ──► ChatHub (Verbindungen je Person)
+Client ──POST /api/chats/{id}/messages► ChatResource ──(nach Commit)──► ChatHub ──► alle Mitglieder
+```
+
+- **Senden per REST, Empfangen per WebSocket.** Validierung, Anhänge und Rechte laufen über die normale REST-API; der Socket verteilt nur Ereignisse: `message`, `message-deleted`, `read`, `typing`, `chat`. Vom Client nimmt er nur `typing` an.
+- **Anmeldung am Socket:** Browser können beim WebSocket keinen `Authorization`-Header setzen. Statt das JWT in die URL zu schreiben (landet in Logs), holt der Client ein Einmal-Ticket. Ungültige Tickets schließen die Verbindung mit Code 4401.
+- **Ereignisse erst nach dem Commit:** `ChatHub.sendAfterCommit` hängt sich an die Transaktion, damit niemand eine Nachricht sieht, die dann doch nicht gespeichert wurde.
+- **Wiederverbinden:** Der Client verbindet sich mit wachsender Pause neu (1 s bis 30 s) und lädt danach Liste und offenen Chat nach. Der Server pingt alle 30 s, nginx hält die Verbindung bis zu 1 h offen.
+- **Skalierung:** Die Verbindungen liegen im Speicher einer Backend-Instanz. Für mehrere Instanzen bräuchte es einen Pub/Sub-Kanal (z. B. PostgreSQL `LISTEN/NOTIFY`).
+- **Datenschutz:** Admin-Konten nehmen nicht an Chats teil und können sie nicht lesen.
 
 ## Sicherheit
 

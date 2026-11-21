@@ -2,7 +2,7 @@ import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AdminStatus, AnnouncementPage, AuthConfig, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
+  AdminStatus, AnnouncementPage, AuthConfig, ChatMessage, ChatSearchHit, ChatSummary, Contact, MessagePage, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
   FolderEntry, Member, LoginResponse, LoginType, RefreshResponse, SearchHit, Settings,
   TimetableMeta, TimetableResponse, TodayResponse, User,
 } from './api.types';
@@ -167,5 +167,55 @@ export class Api {
   /** Dateiinhalt als Blob (der Aufruf braucht das JWT, daher kein direkter Link). */
   fileBlob(id: number) {
     return this.http.get(`/api/files/${id}/content`, { responseType: 'blob' });
+  }
+
+  // ── Chats ─────────────────────────────────────────────────
+
+  wsTicket() {
+    return this.http.post<{ ticket: string }>('/api/chats/ws-ticket', {});
+  }
+
+  chats() {
+    return this.http.get<ChatSummary[]>('/api/chats');
+  }
+
+  chat(id: number) {
+    return this.http.get<ChatSummary>(`/api/chats/${id}`);
+  }
+
+  chatContacts() {
+    return this.http.get<Contact[]>('/api/chats/contacts');
+  }
+
+  openDirectChat(userId: number) {
+    return this.http.post<ChatSummary>('/api/chats/direct', { userId });
+  }
+
+  chatMessages(id: number, before?: number | null) {
+    const params: Record<string, string> = before ? { before: String(before) } : {};
+    return this.http.get<MessagePage>(`/api/chats/${id}/messages`, { params });
+  }
+
+  sendChatMessage(id: number, body: string, files: File[]): Observable<HttpEvent<ChatMessage>> {
+    const form = new FormData();
+    form.append('body', body);
+    files.forEach((f) => form.append('files', f, f.name));
+    return this.http.post<ChatMessage>(`/api/chats/${id}/messages`, form, { reportProgress: true, observe: 'events' });
+  }
+
+  deleteChatMessage(id: number) {
+    return this.http.delete<void>(`/api/chat-messages/${id}`);
+  }
+
+  markChatRead(id: number, lastReadId: number) {
+    return this.http.post<{ lastReadId: number }>(`/api/chats/${id}/read`, { lastReadId });
+  }
+
+  searchChats(q: string) {
+    return this.http.get<ChatSearchHit[]>('/api/chats/search', { params: { q } });
+  }
+
+  chatFileBlob(id: number) {
+    return this.http.get(`/api/chat-files/${id}/content`, { responseType: 'blob' });
   }
 }

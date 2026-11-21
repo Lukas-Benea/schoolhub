@@ -15,6 +15,12 @@
       </span>
       <span class="role">Du bist hier {{ c.myRoleLabel }}</span>
     </div>
+    @if (groupChat(); as chat) {
+      <a class="btn chat-btn" [routerLink]="['/chats', chat.id]">
+        <sh-icon name="message" [size]="18" /> Klassenchat
+        @if (chat.unreadCount) { <span class="n">{{ chat.unreadCount }}</span> }
+      </a>
+    }
   </header>
 
   <nav class="tabs" role="tablist" aria-label="Bereiche des Klassenraums">

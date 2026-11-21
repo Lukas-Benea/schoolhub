@@ -74,6 +74,8 @@ export class FilePreview {
   private readonly sanitizer = inject(DomSanitizer);
 
   readonly file = input.required<PreviewTarget>();
+  /** Woher die Datei kommt: Klassenraum-Ablage oder Chat. */
+  readonly source = input<'files' | 'chat'>('files');
   readonly closed = output<void>();
 
   protected readonly url = signal<string | null>(null);
@@ -95,7 +97,8 @@ export class FilePreview {
   constructor() {
     const destroy = inject(DestroyRef);
     queueMicrotask(() => {
-      this.api.fileBlob(this.file().id).subscribe({
+      const load = this.source() === 'chat' ? this.api.chatFileBlob(this.file().id) : this.api.fileBlob(this.file().id);
+      load.subscribe({
         next: async (blob) => {
           this.blob = blob;
           const typed = new Blob([blob], { type: this.file().contentType });

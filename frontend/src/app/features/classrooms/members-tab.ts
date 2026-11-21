@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
 import { Api } from '../../core/api.service';
+import { ChatStore } from '../../core/chat-store.service';
+import { Icon } from '../../shared/icon';
 import { ClassroomDetail, Member } from '../../core/api.types';
 import { errorMessage } from '../../core/errors';
 import { ConfirmService } from '../../shared/confirm.service';
@@ -7,6 +10,7 @@ import { avatarColor, initials } from '../../shared/files';
 
 @Component({
   selector: 'sh-members-tab',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (error()) {
@@ -27,6 +31,11 @@ import { avatarColor, initials } from '../../shared/files';
                       {{ m.roleLabel }}@if (!m.registered) {, noch nicht bei SchoolHub angemeldet}
                     </small>
                   </span>
+                  @if (!m.me && classroom().myRole !== 'ADMIN') {
+                    <button type="button" class="btn ghost icon small" (click)="message(m)" [attr.aria-label]="'Nachricht an ' + m.displayName" title="Nachricht schreiben">
+                      <sh-icon name="message" [size]="16" />
+                    </button>
+                  }
                   @if (classroom().perms.canModerate && m.role !== 'TEACHER') {
                     <button type="button" class="btn small" [class.ghost]="m.role === 'STUDENT'" (click)="toggleRep(m)">
                       {{ m.role === 'CLASS_REP' ? 'Rolle entfernen' : 'Zur Klassensprecher:in ernennen' }}
@@ -66,6 +75,8 @@ import { avatarColor, initials } from '../../shared/files';
 export class MembersTab {
   private readonly api = inject(Api);
   private readonly confirm = inject(ConfirmService);
+  private readonly router = inject(Router);
+  private readonly chats = inject(ChatStore);
   readonly classroom = input.required<ClassroomDetail>();
 
   protected readonly members = signal<Member[] | null>(null);
@@ -88,6 +99,16 @@ export class MembersTab {
       untracked(() =>
         this.api.members(id).subscribe({ next: (m) => this.members.set(m), error: (e) => this.error.set(errorMessage(e)) }),
       );
+    });
+  }
+
+  protected message(m: Member): void {
+    this.api.openDirectChat(m.userId).subscribe({
+      next: (chat) => {
+        this.chats.upsert(chat);
+        void this.router.navigate(['/chats', chat.id]);
+      },
+      error: (e) => this.error.set(errorMessage(e)),
     });
   }
 

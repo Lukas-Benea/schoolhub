@@ -1,0 +1,133 @@
+<header class="head">
+  <button type="button" class="btn ghost icon back" (click)="back.emit()" aria-label="Zurück zur Chatliste">
+    <sh-icon name="left" />
+  </button>
+  @if (chat(); as c) {
+    @if (c.type === 'GROUP') {
+      <span class="avatar group" aria-hidden="true"><sh-icon name="users" [size]="18" /></span>
+    } @else {
+      <span class="avatar" [style.background]="color(c.other?.id ?? 0)" aria-hidden="true">
+        {{ initials(c.title) }}
+        @if (c.otherOnline) { <i class="online" title="Online"></i> }
+      </span>
+    }
+    <div class="title">
+      <h2>{{ c.title }}</h2>
+      <small>
+        @if (typingText()) { <span class="typing">{{ typingText() }}</span> }
+        @else { {{ c.subtitle }}@if (c.type === 'DIRECT' && c.otherOnline) {, online} }
+      </small>
+    </div>
+    @if (c.classroomId) {
+      <a class="btn ghost small" [routerLink]="['/klassen', c.classroomId]">Klassenraum</a>
+    }
+  }
+</header>
+
+<div #scroller class="scroller" (scroll)="onScroll()" role="log" aria-live="polite" aria-label="Nachrichten">
+  @if (loadingOlder()) { <p class="older">Ältere Nachrichten werden geladen …</p> }
+  @if (!hasMore() && !loading() && messages().length) {
+    <p class="start">Anfang des Chats</p>
+  }
+
+  @if (loading()) {
+    <div class="skeleton" style="height: 48px; width: 60%"></div>
+    <div class="skeleton" style="height: 48px; width: 45%; margin-left: auto"></div>
+  } @else if (!messages().length) {
+    <div class="empty">
+      <sh-icon name="message" [size]="28" />
+      <p>Noch keine Nachrichten. Schreib die erste!</p>
+    </div>
+  }
+
+  @for (r of rows(); track r.m.id) {
+    @if (r.dayLabel) {
+      <div class="day"><span>{{ r.dayLabel }}</span></div>
+    }
+    <div class="msg" [id]="'msg-' + r.m.id" [class.mine]="r.mine" [class.first]="r.firstOfRun" [class.last]="r.lastOfRun"
+      [class.flash]="highlight() === r.m.id">
+      @if (!r.mine && isGroup()) {
+        <span class="side">
+          @if (r.lastOfRun) {
+            <span class="avatar small" [style.background]="color(r.m.sender.id)" aria-hidden="true">{{ initials(r.m.sender.name) }}</span>
+          }
+        </span>
+      }
+      <div class="bubble-wrap">
+        @if (!r.mine && isGroup() && r.firstOfRun) {
+          <span class="sender" [style.color]="color(r.m.sender.id)">
+            {{ r.m.sender.name }}@if (r.m.sender.label) { <small>{{ r.m.sender.label }}</small> }
+          </span>
+        }
+        @if (r.m.deleted) {
+          <div class="bubble deleted">Nachricht gelöscht</div>
+        } @else {
+          @for (a of r.m.attachments; track a.id) {
+            @if (isImage(a)) {
+              <sh-chat-image class="image" [fileId]="a.id" [name]="a.name" (open)="open(a)" (loaded)="r === rows()[rows().length - 1] && scrollToBottom()" />
+            } @else {
+              <button type="button" class="file" (click)="open(a)">
+                <sh-icon [name]="icon(a.contentType)" [size]="20" />
+                <span><strong>{{ a.name }}</strong><small>{{ size(a.size) }}</small></span>
+              </button>
+            }
+          }
+          @if (r.m.body) {
+            <div class="bubble">
+              <span class="text">@for (p of linkify(r.m.body); track $index) {@if (p.href) {<a [href]="p.href" target="_blank" rel="noopener noreferrer">{{ p.text }}</a>} @else {<span>{{ p.text }}</span>}}</span>
+              <time [attr.datetime]="r.m.createdAt">{{ time(r.m.createdAt) }}</time>
+            </div>
+          } @else {
+            <time class="loose" [attr.datetime]="r.m.createdAt">{{ time(r.m.createdAt) }}</time>
+          }
+        }
+        @if (receipt(); as rc) {
+          @if (rc.id === r.m.id) {
+            <span class="receipt" [title]="rc.names">{{ rc.text }}</span>
+          }
+        }
+      </div>
+      @if (r.mine && !r.m.deleted) {
+        <button type="button" class="del" (click)="remove(r.m)" aria-label="Nachricht löschen" title="Löschen">
+          <sh-icon name="trash" [size]="14" />
+        </button>
+      }
+    </div>
+  }
+</div>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+
+<footer class="composer">
+  @if (files().length) {
+    <ul class="chips">
+      @for (f of files(); track $index) {
+        <li>
+          <sh-icon name="paperclip" [size]="14" />
+          <span>{{ f.name }}</span>
+          <button type="button" (click)="removeFile($index)" [attr.aria-label]="f.name + ' entfernen'"><sh-icon name="close" [size]="14" /></button>
+        </li>
+      }
+    </ul>
+  }
+  <div class="bar">
+    <input #fileInput type="file" multiple hidden (change)="onFiles(fileInput.files)" />
+    <button type="button" class="btn ghost icon" (click)="pickFiles()" aria-label="Datei anhängen" title="Datei anhängen">
+      <sh-icon name="paperclip" />
+    </button>
+    <label class="visually-hidden" for="chat-input">Nachricht</label>
+    <textarea #composer id="chat-input" rows="1" [(ngModel)]="draft" (keydown)="onKeydown($event)" (input)="onInput()"
+      placeholder="Nachricht schreiben" maxlength="4000"></textarea>
+    <button type="button" class="btn primary icon send" (click)="send()" aria-label="Senden"
+      [disabled]="sending() !== null || (!draft.trim() && !files().length)">
+      @if (sending() !== null) { <span class="pct">{{ sending() }}</span> } @else { <sh-icon name="send" [size]="18" /> }
+    </button>
+  </div>
+  <small class="hint">Enter sendet, Umschalt + Enter für eine neue Zeile</small>
+</footer>
+
+@if (preview(); as p) {
+  <sh-file-preview [file]="p" source="chat" (closed)="preview.set(null)" />
+}

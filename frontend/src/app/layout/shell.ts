@@ -1,7 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { ClassroomStore } from '../core/classroom-store.service';
+import { ChatStore } from '../core/chat-store.service';
+import { RealtimeService } from '../core/realtime.service';
+import { Title } from '@angular/platform-browser';
 import { ConfirmDialog } from '../shared/confirm-dialog';
 import { PaletteService } from '../core/palette.service';
 import { ThemeService } from '../core/theme.service';
@@ -30,6 +35,9 @@ export class Shell {
   protected readonly palette = inject(PaletteService);
   protected readonly theme = inject(ThemeService);
   protected readonly classrooms = inject(ClassroomStore);
+  protected readonly chats = inject(ChatStore);
+  private readonly realtime = inject(RealtimeService);
+  private readonly title = inject(Title);
 
   protected readonly isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -39,6 +47,7 @@ export class Shell {
       { path: '/stundenplan', label: 'Stundenplan', icon: 'timetable' },
       { path: '/klassen', label: 'Klassen', icon: 'users', badge: this.classrooms.unread() },
     ];
+    if (!this.auth.isAdmin()) items.push({ path: '/chats', label: 'Chats', icon: 'message', badge: this.chats.unread() });
     if (this.auth.isAdmin()) items.push({ path: '/admin', label: 'System', icon: 'shield' });
     return items;
   });
@@ -59,9 +68,23 @@ export class Shell {
   constructor() {
     this.auth.refreshUser();
     this.classrooms.refresh();
+    if (!this.auth.isAdmin()) {
+      this.chats.refresh();
+      this.realtime.start();
+    }
+    // Ungelesene Chats im Tab-Titel: "(3) Chats – SchoolHub" – auch nach jedem Seitenwechsel
+    effect(() => this.applyTitle(this.chats.unread()));
+    inject(Router)
+      .events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed())
+      .subscribe(() => setTimeout(() => this.applyTitle(this.chats.unread())));
     // Ungelesen-Zähler alle 2 Minuten aktualisieren (Echtzeit kommt mit den Chats in Stufe 3)
     const timer = setInterval(() => this.classrooms.refresh(), 120_000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  private applyTitle(n: number): void {
+    const base = this.title.getTitle().replace(/^\(\d+\) /, '');
+    this.title.setTitle(n ? `(${n}) ${base}` : base);
   }
 
   protected onKey(e: KeyboardEvent): void {

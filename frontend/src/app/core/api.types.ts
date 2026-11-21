@@ -291,3 +291,71 @@ export interface FileListing {
   canManageFolders: boolean;
   maxBytes: number;
 }
+
+// ── Chats (Stufe 3) ─────────────────────────────────────────
+
+export interface UserRef {
+  id: number;
+  name: string;
+  label: string | null;
+}
+
+export interface ChatSummary {
+  id: number;
+  type: 'GROUP' | 'DIRECT';
+  title: string;
+  subtitle: string;
+  classroomId: number | null;
+  other: UserRef | null;
+  lastMessage: { id: number; senderName: string; mine: boolean; preview: string; createdAt: string } | null;
+  unreadCount: number;
+  memberCount: number;
+  otherOnline: boolean;
+}
+
+export interface ChatMessage {
+  id: number;
+  chatId: number;
+  sender: UserRef;
+  body: string | null;
+  createdAt: string;
+  deleted: boolean;
+  attachments: Attachment[];
+}
+
+export interface ReadState {
+  userId: number;
+  name: string;
+  lastReadId: number;
+}
+
+export interface MessagePage {
+  messages: ChatMessage[];
+  hasMore: boolean;
+  reads: ReadState[];
+  memberCount: number;
+}
+
+export interface Contact {
+  id: number;
+  name: string;
+  label: string;
+  group: 'TEACHER' | 'STUDENT';
+}
+
+export interface ChatSearchHit {
+  chatId: number;
+  chatTitle: string;
+  messageId: number;
+  senderName: string;
+  excerpt: string;
+  createdAt: string;
+}
+
+export type ChatEvent =
+  | { type: 'hello' }
+  | { type: 'message'; chatId: number; message: ChatMessage }
+  | { type: 'message-deleted'; chatId: number; messageId: number }
+  | { type: 'read'; chatId: number; userId: number; lastReadId: number }
+  | { type: 'typing'; chatId: number; userId: number; name: string }
+  | { type: 'chat'; chatId: number };

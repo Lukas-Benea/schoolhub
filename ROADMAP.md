@@ -39,12 +39,14 @@ Legende: ⬜ offen · 🟨 in Arbeit · ✅ fertig
 - [x] Rollen im Klassenraum: Lehrkraft, Klassensprecher:in, Schüler:in; Lehrkräfte ernennen Klassensprecher:innen
 - [x] Speicherung im Docker-Volume, Limit pro Datei (`FILES_MAX_MB`), sichere Auslieferung (kein HTML/SVG im Browser)
 
-## Stufe 3 – Chats (WebSockets) ⬜
+## Stufe 3 – Chats (WebSockets) ✅
 
-- [ ] Klassen-Gruppenchat, Einzelchats (Schüler↔Lehrer, Schüler↔Schüler, Lehrer↔Lehrer)
-- [ ] Echtzeit über Quarkus WebSockets Next, JWT-Auth beim Verbindungsaufbau
-- [ ] Gelesen-Status, Tipp-Indikator, ungelesen-Zähler in der Navigation
-- [ ] Dateianhänge (Bilder inline), Nachrichten-Suche
+- [x] Klassen-Gruppenchat (automatisch je Klassenraum) und Einzelchats (Schüler↔Lehrer, Schüler↔Schüler, Lehrer↔Lehrer)
+  - Einzelchats mit allen, die eine Klasse mit dir teilen; Lehrkräfte erreichen alle Lehrkräfte der Schule
+- [x] Echtzeit über Quarkus WebSockets Next; Anmeldung am Socket per Einmal-Ticket (kein JWT in der URL)
+- [x] Gelesen-Status („Zugestellt“, „Gelesen“, „Gelesen von 5“), Tipp-Anzeige, Online-Punkt, ungelesen-Zähler in Navigation und Tab-Titel
+- [x] Dateianhänge (Bilder als Vorschau im Verlauf), eigene Nachrichten löschen, Nachrichten-Suche über alle eigenen Chats
+- [x] Automatisches Wiederverbinden mit Nachladen verpasster Nachrichten
 
 ## Stufe 4 – Prüfungskalender & Termine ⬜
 

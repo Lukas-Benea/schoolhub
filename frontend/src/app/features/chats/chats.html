@@ -1,0 +1,101 @@
+<div class="layout" [class.has-active]="activeId() !== null">
+  <aside class="list-pane" aria-label="Chats">
+    <header>
+      <h1>Chats</h1>
+      @if (!auth.isAdmin()) {
+        <button type="button" class="btn primary small" (click)="newChatOpen.set(true)">
+          <sh-icon name="plus" [size]="16" /> Neuer Chat
+        </button>
+      }
+    </header>
+
+    <div class="search">
+      <sh-icon name="search" [size]="16" />
+      <input #q type="search" placeholder="Nachrichten durchsuchen" aria-label="Nachrichten durchsuchen"
+        [value]="query()" (input)="onSearch(q.value)" />
+    </div>
+
+    @if (realtime.state() === 'offline' && store.list()?.length) {
+      <p class="conn">Verbindung wird wiederhergestellt …</p>
+    }
+    @if (error()) {
+      <p class="alert">{{ error() }}</p>
+    }
+
+    @if (hits(); as results) {
+      <ul class="items">
+        @for (h of results; track h.messageId) {
+          <li>
+            <button type="button" class="item" (click)="openChat(h.chatId, h.messageId)">
+              <span class="body">
+                <span class="row1"><strong>{{ h.chatTitle }}</strong><time>{{ rel(h.createdAt) }}</time></span>
+                <span class="row2">{{ h.senderName }}: {{ h.excerpt }}</span>
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li class="none">Keine Nachrichten zu „{{ query() }}“ gefunden.</li>
+        }
+      </ul>
+    } @else if (store.list(); as list) {
+      <ul class="items">
+        @for (c of list; track c.id) {
+          <li>
+            <a class="item" [routerLink]="['/chats', c.id]" [class.active]="c.id === activeId()" [class.unread]="c.unreadCount > 0">
+              @if (c.type === 'GROUP') {
+                <span class="avatar group" aria-hidden="true"><sh-icon name="users" [size]="18" /></span>
+              } @else {
+                <span class="avatar" [style.background]="color(c.other?.id ?? 0)" aria-hidden="true">
+                  {{ initials(c.title) }}
+                  @if (c.otherOnline) { <i class="online"></i> }
+                </span>
+              }
+              <span class="body">
+                <span class="row1">
+                  <strong>{{ c.title }}</strong>
+                  @if (c.lastMessage) { <time>{{ rel(c.lastMessage.createdAt) }}</time> }
+                </span>
+                <span class="row2">
+                  <span class="preview">
+                    @if (c.lastMessage) {
+                      {{ c.lastMessage.mine ? 'Du: ' : c.type === 'GROUP' ? c.lastMessage.senderName.split(' ')[0] + ': ' : '' }}{{ c.lastMessage.preview }}
+                    } @else {
+                      {{ c.subtitle }}
+                    }
+                  </span>
+                  @if (c.unreadCount) { <span class="badge" [attr.aria-label]="c.unreadCount + ' ungelesen'">{{ c.unreadCount }}</span> }
+                </span>
+              </span>
+            </a>
+          </li>
+        } @empty {
+          <li class="none">
+            @if (auth.isAdmin()) {
+              Admin-Konten nehmen nicht an Chats teil.
+            } @else {
+              Noch keine Chats. Sobald du in einer Klasse bist, erscheint hier der Klassenchat.
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="skeleton" style="height: 64px; margin: 0.5rem"></div>
+      <div class="skeleton" style="height: 64px; margin: 0.5rem"></div>
+    }
+  </aside>
+
+  <section class="chat-pane">
+    @if (activeId(); as id) {
+      <sh-conversation [chatId]="id" [focusMessage]="focusMessage()" (back)="backToList()" />
+    } @else {
+      <div class="placeholder">
+        <sh-icon name="message" [size]="36" />
+        <p>Wähl links einen Chat aus oder starte einen neuen.</p>
+      </div>
+    }
+  </section>
+</div>
+
+@if (newChatOpen()) {
+  <sh-new-chat-dialog (closed)="newChatOpen.set(false)" (picked)="startChat($event)" />
+}
