@@ -13,6 +13,8 @@ import at.schoolhub.untis.UntisModels.TimeUnit;
 import at.schoolhub.untis.UntisModels.UntisLogin;
 import at.schoolhub.untis.UntisModels.UntisPeriod;
 import at.schoolhub.untis.UntisModels.UntisSession;
+import at.schoolhub.untis.UntisModels.UntisAbsence;
+import at.schoolhub.untis.UntisModels;
 import at.schoolhub.untis.mock.MockSchool.Person;
 import at.schoolhub.untis.mock.MockSchool.Slot;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -33,6 +35,9 @@ import java.util.Objects;
  */
 @ApplicationScoped
 public class MockUntisGateway implements UntisGateway {
+
+    @jakarta.inject.Inject
+    at.schoolhub.common.TimeProvider time;
 
     /** Referenzmontag für die Wochennummerierung. */
     private static final LocalDate EPOCH_MONDAY = LocalDate.of(2024, 9, 2);
@@ -86,6 +91,45 @@ public class MockUntisGateway implements UntisGateway {
     public MasterData masterData(UntisLogin login) {
         authenticate(login);
         return new MasterData(MockSchool.SUBJECTS, MockSchool.TEACHERS, MockSchool.ROOMS, MockSchool.KLASSEN, MockSchool.TIMEGRID);
+    }
+
+    /**
+     * Abwesenheiten der Demo-Schülerinnen, relativ zu heute: eine laufende Entschuldigungsfrist nach
+     * zwei Krankheitstagen, ein Arzttermin (zwei Stunden) und ältere, bereits entschuldigte Fälle.
+     */
+    @Override
+    public List<UntisAbsence> absences(UntisLogin login, LocalDate from, LocalDate to) {
+        UntisSession s = authenticate(login);
+        if (s.personType() != UntisModels.PERSON_STUDENT) return List.of();
+        LocalDate today = time != null ? time.today() : LocalDate.now(java.time.ZoneId.of("Europe/Vienna"));
+        List<UntisAbsence> all = new ArrayList<>();
+        if ("schueler".equals(login.username())) {
+            all.add(absence(schoolDaysAgo(today, 3), schoolDaysAgo(today, 2), "08:00", "16:55", "Krankheit", "Grippe", false, "offen"));
+            all.add(absence(schoolDaysAgo(today, 5), schoolDaysAgo(today, 5), "08:00", "09:40", "Arzttermin", null, false, "offen"));
+            all.add(absence(schoolDaysAgo(today, 18), schoolDaysAgo(today, 17), "08:00", "15:55", "Krankheit", null, true, "entschuldigt"));
+            all.add(absence(schoolDaysAgo(today, 31), schoolDaysAgo(today, 31), "08:00", "08:50", "Verspätung", "Bus ausgefallen", true, "entschuldigt"));
+            all.add(absence(schoolDaysAgo(today, 44), schoolDaysAgo(today, 42), "08:00", "15:55", "Krankheit", null, true, "entschuldigt"));
+        } else if ("schueler2".equals(login.username())) {
+            all.add(absence(schoolDaysAgo(today, 9), schoolDaysAgo(today, 9), "08:00", "15:55", "Krankheit", null, true, "entschuldigt"));
+        }
+        return all.stream().filter(a -> !a.endDate().isBefore(from) && !a.startDate().isAfter(to)).toList();
+    }
+
+    static LocalDate schoolDaysAgo(LocalDate today, int n) {
+        LocalDate d = today;
+        int left = n;
+        while (left > 0) {
+            d = d.minusDays(1);
+            if (d.getDayOfWeek() != DayOfWeek.SATURDAY && d.getDayOfWeek() != DayOfWeek.SUNDAY) left--;
+        }
+        return d;
+    }
+
+    private static UntisAbsence absence(LocalDate from, LocalDate to, String start, String end, String reason, String text,
+                                        boolean excused, String status) {
+        long id = from.toEpochDay() * 10 + to.getDayOfMonth() % 10;
+        return new UntisAbsence(id, from, to, java.time.LocalTime.parse(start), java.time.LocalTime.parse(end),
+                reason, text, excused, status);
     }
 
     @Override

@@ -207,4 +207,31 @@ class UntisJsonRpcClientTest {
                 .extracting(e -> ((UntisException) e).kind())
                 .isEqualTo(UntisException.Kind.NOT_CONFIGURED);
     }
+
+    @Test
+    void absencesAreReadFromClassRegisterApi() {
+        stubMethod("authenticate", "{\"sessionId\":\"ABC123\",\"personType\":5,\"personId\":4711}");
+        server.stubFor(get(urlPathEqualTo("/WebUntis/api/classreg/absences/students"))
+                .withQueryParam("studentId", equalTo("4711"))
+                .withQueryParam("startDate", equalTo("20260901"))
+                .withQueryParam("excuseStatusId", equalTo("-1"))
+                .withHeader("Cookie", containing("JSESSIONID=ABC123"))
+                .willReturn(okJson("""
+                        {"data":{"absences":[
+                          {"id":17,"startDate":20261118,"endDate":20261119,"startTime":800,"endTime":1655,
+                           "reason":"Krankheit","text":"","isExcused":false,"excuseStatus":"offen"},
+                          {"id":18,"startDate":20261002,"endDate":20261002,"startTime":800,"endTime":850,
+                           "reason":"Verspätung","excuse":{"isExcused":true,"excuseStatus":"entschuldigt"}}]}}""")));
+
+        client.authenticate("mia", "pw");
+        var list = client.getAbsences(4711, LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 31));
+
+        assertThat(list).hasSize(2);
+        assertThat(list.get(0).startDate()).isEqualTo(LocalDate.of(2026, 11, 18));
+        assertThat(list.get(0).endTime()).isEqualTo(LocalTime.of(16, 55));
+        assertThat(list.get(0).excused()).isFalse();
+        assertThat(list.get(0).text()).isNull();
+        assertThat(list.get(1).excused()).isTrue();
+        assertThat(list.get(1).excuseStatus()).isEqualTo("entschuldigt");
+    }
 }

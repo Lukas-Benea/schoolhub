@@ -68,6 +68,14 @@ public class RealUntisGateway implements UntisGateway {
     }
 
     @Override
+    public List<at.schoolhub.untis.UntisModels.UntisAbsence> absences(UntisLogin login, LocalDate from, LocalDate to) {
+        return withSession(login, (client, session) -> {
+            if (session.personType() != at.schoolhub.untis.UntisModels.PERSON_STUDENT) return List.of();
+            return client.getAbsences(session.personId(), from, to);
+        });
+    }
+
+    @Override
     public String sourceName() {
         return "untis";
     }

@@ -51,6 +51,11 @@ public final class UntisModels {
     public record TimeUnit(String name, LocalTime start, LocalTime end) {
     }
 
+    /** Eine Abwesenheit aus dem Klassenbuch. {@code excused} = von der Schule als entschuldigt verbucht. */
+    public record UntisAbsence(long id, LocalDate startDate, LocalDate endDate, LocalTime startTime, LocalTime endTime,
+                               String reason, String text, boolean excused, String excuseStatus) {
+    }
+
     public record MasterData(List<Subject> subjects, List<Element> teachers, List<Element> rooms,
                              List<Element> klassen, List<TimeUnit> timegrid) {
     }

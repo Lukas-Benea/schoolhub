@@ -222,6 +222,40 @@ public class UntisJsonRpcClient implements AutoCloseable {
         return units;
     }
 
+    /**
+     * Abwesenheiten über die REST-Schnittstelle des Web-Klassenbuchs
+     * ({@code /WebUntis/api/classreg/absences/students}). Nicht Teil der offiziellen JSON-RPC-API,
+     * funktioniert aber mit derselben Sitzung.
+     */
+    public List<at.schoolhub.untis.UntisModels.UntisAbsence> getAbsences(int studentId, LocalDate from, LocalDate to) {
+        String url = baseUrl + "/WebUntis/api/classreg/absences/students?startDate=" + from.format(UNTIS_DATE)
+                + "&endDate=" + to.format(UNTIS_DATE) + "&studentId=" + studentId + "&excuseStatusId=-1";
+        JsonNode root = get(url);
+        JsonNode list = root.path("data").path("absences");
+        List<at.schoolhub.untis.UntisModels.UntisAbsence> out = new ArrayList<>();
+        for (JsonNode a : list) {
+            JsonNode excuse = a.path("excuse");
+            boolean excused = a.path("isExcused").asBoolean(false) || excuse.path("isExcused").asBoolean(false);
+            String status = a.hasNonNull("excuseStatus") ? a.get("excuseStatus").asText()
+                    : excuse.hasNonNull("excuseStatus") ? excuse.get("excuseStatus").asText() : null;
+            out.add(new at.schoolhub.untis.UntisModels.UntisAbsence(
+                    a.path("id").asLong(),
+                    LocalDate.parse(a.path("startDate").asText(), UNTIS_DATE),
+                    LocalDate.parse(a.path("endDate").asText(), UNTIS_DATE),
+                    untisTime(a.path("startTime").asInt()),
+                    untisTime(a.path("endTime").asInt()),
+                    blank(a.path("reason").asText(null)),
+                    blank(a.path("text").asText(null)),
+                    excused,
+                    blank(status)));
+        }
+        return out;
+    }
+
+    private static String blank(String s) {
+        return s == null || s.isBlank() ? null : s;
+    }
+
     // ── HTTP / JSON-RPC ───────────────────────────────────────
 
     private List<Element> elements(String method) {

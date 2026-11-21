@@ -23,5 +23,8 @@ public interface UntisGateway {
 
     MasterData masterData(UntisLogin login);
 
+    /** Abwesenheiten der angemeldeten Schülerin bzw. des Schülers. */
+    List<UntisModels.UntisAbsence> absences(UntisLogin login, LocalDate from, LocalDate to);
+
     String sourceName();
 }

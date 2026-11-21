@@ -28,6 +28,10 @@ public class UserSettings extends PanacheEntityBase {
     @Column(name = "reminder_days", nullable = false)
     public String reminderDays = "7,3,1";
 
+    /** Frist für Entschuldigungen in Tagen ab Gesundmeldung. */
+    @Column(name = "excuse_deadline_days", nullable = false)
+    public int excuseDeadlineDays = 7;
+
     @Column(name = "updated_at")
     public Instant updatedAt = Instant.now();
 

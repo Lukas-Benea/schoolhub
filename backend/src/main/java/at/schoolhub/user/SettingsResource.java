@@ -23,9 +23,10 @@ public class SettingsResource {
             @Pattern(regexp = "system|light|dark", message = "Theme muss system, light oder dark sein") String theme,
             @Pattern(regexp = "WEEK|DAY", message = "Ansicht muss WEEK oder DAY sein") String defaultView,
             boolean showWeekend,
-            List<Integer> reminderDays) {
+            List<Integer> reminderDays,
+            Integer excuseDeadlineDays) {
         static SettingsDto of(UserSettings s) {
-            return new SettingsDto(s.theme, s.defaultView, s.showWeekend, Reminders.parse(s.reminderDays));
+            return new SettingsDto(s.theme, s.defaultView, s.showWeekend, Reminders.parse(s.reminderDays), s.excuseDeadlineDays);
         }
     }
 
@@ -50,6 +51,12 @@ public class SettingsResource {
                         + " Werte zwischen 0 und " + Reminders.MAX_DAYS + " Tagen.");
             }
             s.reminderDays = Reminders.format(dto.reminderDays());
+        }
+        if (dto.excuseDeadlineDays() != null) {
+            if (dto.excuseDeadlineDays() < 1 || dto.excuseDeadlineDays() > 30) {
+                throw ApiException.badRequest("DEADLINE", "Die Frist muss zwischen 1 und 30 Tagen liegen.");
+            }
+            s.excuseDeadlineDays = dto.excuseDeadlineDays();
         }
         s.updatedAt = Instant.now();
         s.persist();
