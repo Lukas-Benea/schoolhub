@@ -1,0 +1,225 @@
+package at.schoolhub.untis.mock;
+
+import at.schoolhub.classroom.Announcement;
+import at.schoolhub.classroom.AnnouncementComment;
+import at.schoolhub.classroom.ClassRole;
+import at.schoolhub.classroom.Classroom;
+import at.schoolhub.classroom.ClassroomMember;
+import at.schoolhub.classroom.ClassroomSync;
+import at.schoolhub.files.ContentTypes;
+import at.schoolhub.files.FileFolder;
+import at.schoolhub.files.FileStorage;
+import at.schoolhub.files.StoredFile;
+import at.schoolhub.untis.UntisGatewaySelector;
+import at.schoolhub.untis.UntisModels.Element;
+import at.schoolhub.user.AppUser;
+import at.schoolhub.user.AuthSource;
+import at.schoolhub.user.Role;
+import io.quarkus.runtime.StartupEvent;
+import jakarta.annotation.Priority;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import org.jboss.logging.Logger;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * Füllt im Demo-Modus die Beispielschule: alle Schüler:innen und Lehrkräfte als Konten,
+ * Klassenräume mit Mitgliedern sowie ein paar Ankündigungen und Dateien. Läuft bei jedem Start,
+ * legt aber nur an, was noch fehlt.
+ */
+@ApplicationScoped
+public class MockSeeder {
+
+    private static final Logger LOG = Logger.getLogger(MockSeeder.class);
+
+    @Inject
+    UntisGatewaySelector untis;
+    @Inject
+    ClassroomSync sync;
+    @Inject
+    FileStorage storage;
+
+    @Transactional
+    void onStart(@Observes @Priority(500) StartupEvent event) {
+        if (!untis.isMock()) return;
+        String school = MockSchool.SCHOOL_KEY;
+
+        for (Element k : MockSchool.KLASSEN) {
+            Classroom c = sync.ensure(school, k.name(), k.longName());
+            if (c.untisKlasseId == null) c.untisKlasseId = k.id();
+
+            for (String name : MockSchool.ROSTERS.getOrDefault(k.name(), List.of())) {
+                AppUser u = user(school, MockSchool.usernameFor(name), name, Role.SCHUELER, k.name());
+                ClassRole role = name.equals(MockSchool.CLASS_REP.get(k.name())) ? ClassRole.CLASS_REP : ClassRole.STUDENT;
+                boolean isNew = ClassroomMember.of(c.id, u.id).isEmpty();
+                ClassroomMember m = sync.join(c, u.id, role, false);
+                if (isNew) m.role = role; // spätere Änderungen durch Lehrkräfte bleiben erhalten
+            }
+
+            Set<String> teacherCodes = new TreeSet<>();
+            MockSchool.WEEK_PLANS.getOrDefault(k.name(), List.of()).forEach(s -> teacherCodes.add(s.teacher()));
+            for (String code : teacherCodes) {
+                Element t = MockSchool.teacher(code).orElseThrow();
+                AppUser u = user(school, MockSchool.teacherUsername(code), t.longName(), Role.LEHRER, null);
+                sync.join(c, u.id, ClassRole.TEACHER, code.equals(MockSchool.HEAD_TEACHER.get(k.name())));
+            }
+        }
+        seedContent(school);
+        LOG.info("Demo-Schule bereit (Klassenräume, Mitglieder, Beispielinhalte).");
+    }
+
+    private AppUser user(String school, String username, String displayName, Role role, String klasse) {
+        AppUser u = AppUser.find(AuthSource.UNTIS, school, username).orElseGet(() -> {
+            AppUser n = new AppUser();
+            n.authSource = AuthSource.UNTIS;
+            n.school = school;
+            n.username = username;
+            n.displayName = displayName;
+            n.role = role;
+            n.klasse = klasse;
+            MockSchool.person(username).ifPresent(p -> {
+                n.untisPersonId = p.personId();
+                n.untisPersonType = p.personType();
+            });
+            return n;
+        });
+        u.persist();
+        return u;
+    }
+
+    // ── Beispielinhalte ───────────────────────────────────────
+
+    private void seedContent(String school) {
+        Classroom c4b = Classroom.find(school, "4BHITM").orElseThrow();
+        if (Announcement.count("classroomId", c4b.id) > 0) return;
+
+        Map<String, AppUser> u = Map.of(
+                "HUB", byName(school, MockSchool.teacherUsername("HUB")),
+                "WAG", byName(school, MockSchool.teacherUsername("WAG")),
+                "MOS", byName(school, MockSchool.teacherUsername("MOS")),
+                "STE", byName(school, MockSchool.teacherUsername("STE")),
+                "JONAS", byName(school, MockSchool.usernameFor("Jonas Mayer")),
+                "EMMA", byName(school, MockSchool.usernameFor("Emma Wimmer")));
+
+        FileFolder am = folder(c4b, "AM", u.get("WAG"));
+        FileFolder itp = folder(c4b, "ITP", u.get("HUB"));
+        FileFolder pos = folder(c4b, "POS", u.get("HUB"));
+
+        file(c4b, am, null, u.get("WAG"), "Formelsammlung Differentialrechnung.pdf", MiniPdf.page(
+                "Formelsammlung Differentialrechnung", List.of(
+                        "Potenzregel: (x^n)' = n * x^(n-1)",
+                        "Produktregel: (u * v)' = u' * v + u * v'",
+                        "Quotientenregel: (u / v)' = (u' * v - u * v') / v^2",
+                        "Kettenregel: f(g(x))' = f'(g(x)) * g'(x)",
+                        "",
+                        "Erlaubt bei der Schularbeit. Bitte ohne eigene Notizen ausdrucken.")), days(9));
+        file(c4b, pos, null, u.get("HUB"), "Übung 07 – Streams.txt", """
+                Übung 07: Java Streams
+
+                1. Lies die Datei schueler.csv ein und gib alle Schüler:innen der 4BHITM aus.
+                2. Berechne den Notendurchschnitt pro Fach mit Collectors.groupingBy.
+                3. Finde die drei besten Schüler:innen in POS.
+
+                Abgabe: als ZIP im Ordner POS, Dateiname nachname_ue07.zip
+                """.getBytes(StandardCharsets.UTF_8), days(4));
+
+        Announcement a1 = announcement(c4b, u.get("HUB"), """
+                Projektabgabe ITP
+
+                Die Abgabe für das Semesterprojekt ist am Freitag, 18. Dezember. Bitte ladet bis Ende nächster Woche euren \
+                Projektauftrag (unterschrieben) im Ordner ITP hoch. Die Vorlage hängt an dieser Ankündigung.
+
+                Fragen gerne hier in den Kommentaren.""", true, days(3));
+        file(c4b, null, a1, u.get("HUB"), "Projektauftrag Vorlage.pdf", MiniPdf.page("Projektauftrag ITP", List.of(
+                "Projekttitel: ______________________________",
+                "Team (max. 3 Personen): ______________________________",
+                "Betreuende Lehrkraft: Thomas Huber",
+                "",
+                "Ziel des Projekts:",
+                "______________________________________________",
+                "",
+                "Meilensteine:",
+                "1. Konzept      2. Prototyp      3. Abgabe und Präsentation",
+                "",
+                "Unterschriften: ____________________")), days(3));
+        comment(a1, u.get("JONAS"), "Dürfen wir auch zu dritt arbeiten?", days(3).plus(Duration.ofHours(2)));
+        comment(a1, u.get("HUB"), "Ja, maximal drei Personen pro Team.", days(3).plus(Duration.ofHours(3)));
+
+        announcement(c4b, u.get("WAG"), """
+                Die Schularbeit in Angewandter Mathematik findet wie geplant statt.
+
+                Stoff: Kapitel 3 bis 5 (Differentialrechnung). Die Formelsammlung liegt im Ordner AM und darf \
+                ausgedruckt mitgenommen werden.""", false, days(1));
+        Announcement a3 = announcement(c4b, u.get("JONAS"),
+                "Erinnerung: Bitte bis Mittwoch 12 € für den Wandertag bei mir abgeben. Danke!", false,
+                Instant.now().minus(Duration.ofHours(5)));
+        comment(a3, u.get("EMMA"), "Geht auch per Überweisung?", Instant.now().minus(Duration.ofHours(4)));
+        announcement(c4b, u.get("MOS"), """
+                Lektüre für Jänner: Bitte besorgt euch „Der Process“ von Franz Kafka (Reclam). \
+                Wir beginnen nach den Weihnachtsferien mit dem ersten Kapitel.""", false, days(6));
+
+        Classroom c4a = Classroom.find(school, "4AHITM").orElseThrow();
+        announcement(c4a, u.get("STE"), "Willkommen im Klassenraum der 4AHITM! Hier findet ihr ab jetzt alle Infos und Unterlagen.",
+                true, days(12));
+    }
+
+    private AppUser byName(String school, String username) {
+        return AppUser.find(AuthSource.UNTIS, school, username).orElseThrow();
+    }
+
+    private static Instant days(int ago) {
+        return Instant.now().minus(Duration.ofDays(ago));
+    }
+
+    private FileFolder folder(Classroom c, String name, AppUser by) {
+        FileFolder f = new FileFolder();
+        f.classroomId = c.id;
+        f.name = name;
+        f.createdBy = by.id;
+        f.persist();
+        return f;
+    }
+
+    private void file(Classroom c, FileFolder folder, Announcement a, AppUser by, String name, byte[] content, Instant when) {
+        StoredFile f = new StoredFile();
+        f.classroomId = c.id;
+        f.folderId = folder != null ? folder.id : null;
+        f.announcementId = a != null ? a.id : null;
+        f.uploader = by;
+        f.originalName = name;
+        f.contentType = ContentTypes.forName(name);
+        f.sizeBytes = content.length;
+        f.storageKey = storage.store(content);
+        f.createdAt = when;
+        f.persist();
+    }
+
+    private Announcement announcement(Classroom c, AppUser by, String body, boolean pinned, Instant at) {
+        Announcement a = new Announcement();
+        a.classroomId = c.id;
+        a.author = by;
+        a.body = body.strip();
+        a.pinned = pinned;
+        a.createdAt = at;
+        a.persist();
+        return a;
+    }
+
+    private void comment(Announcement a, AppUser by, String body, Instant at) {
+        AnnouncementComment c = new AnnouncementComment();
+        c.announcementId = a.id;
+        c.author = by;
+        c.body = body;
+        c.createdAt = at;
+        c.persist();
+    }
+}

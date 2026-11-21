@@ -170,6 +170,43 @@ public final class MockSchool {
             "Hannah Fischer", "Noah Koller", "Laura Haas", "David Schmid", "Anna Holzer", "Felix Weber",
             "Lena Berger", "Tobias Strasser", "Marie Kogler", "Simon Eder", "Valentina Pöll", "Luca Ebner");
 
+    /** Weitere Klassenlisten (kürzer, reichen für Vorführungen). */
+    public static final Map<String, List<String>> ROSTERS = Map.of(
+            "4BHITM", STUDENTS_4BHITM,
+            "4AHITM", List.of("Lea Hofbauer", "Maximilian Steindl", "Clara Wieser", "Jakob Pfeiffer", "Nina Rauch",
+                    "Leon Kainz", "Mira Strobl", "Benedikt Url"),
+            "3BHITM", List.of("Ella Mairhofer", "Moritz Haider", "Sarah Gartner", "Julian Pichl", "Leonie Brandl",
+                    "Fabian Hackl"),
+            "2AHIF", List.of("Amelie Hörmann", "Samuel Lang", "Johanna Riedl", "Matteo Zauner", "Lisa Krenn",
+                    "Adrian Seidl"));
+
+    /** Klassenvorstand je Klasse (Lehrerkürzel). */
+    public static final Map<String, String> HEAD_TEACHER = Map.of(
+            "4BHITM", "HUB", "4AHITM", "STE", "3BHITM", "LEI", "2AHIF", "MOS");
+
+    /** Klassensprecher:in je Klasse. */
+    public static final Map<String, String> CLASS_REP = Map.of(
+            "4BHITM", "Jonas Mayer", "4AHITM", "Clara Wieser");
+
+    /** Benutzername einer Person aus der Klassenliste (Demo-Konten behalten ihren Login-Namen). */
+    public static String usernameFor(String displayName) {
+        return PEOPLE.stream().filter(p -> p.displayName().equals(displayName)).map(Person::username).findFirst()
+                .orElseGet(() -> slug(displayName));
+    }
+
+    /** Benutzername einer Lehrkraft (Thomas Huber ist das Demo-Konto "lehrer"). */
+    public static String teacherUsername(String code) {
+        return PEOPLE.stream().filter(p -> p.personType() == 2)
+                .filter(p -> teacher(code).map(t -> t.id() == p.personId()).orElse(false))
+                .map(Person::username).findFirst().orElse(code.toLowerCase());
+    }
+
+    static String slug(String name) {
+        return name.toLowerCase()
+                .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+                .replaceAll("[^a-z]+", ".").replaceAll("^\\.|\\.$", "");
+    }
+
     public static Optional<Person> person(String username) {
         return PEOPLE.stream().filter(p -> p.username().equalsIgnoreCase(username)).findFirst();
     }

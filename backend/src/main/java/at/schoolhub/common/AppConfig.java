@@ -19,6 +19,15 @@ public interface AppConfig {
 
     Untis untis();
 
+    Files files();
+
+    interface Files {
+        /** Verzeichnis für hochgeladene Dateien (in Docker ein Volume). */
+        String dir();
+        @WithDefault("25")
+        int maxMb();
+    }
+
     interface Admin {
         String username();
         Optional<String> password();

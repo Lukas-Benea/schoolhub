@@ -3,6 +3,7 @@ package at.schoolhub.auth;
 import at.schoolhub.auth.AuthDtos.LoginResponse;
 import at.schoolhub.auth.AuthDtos.UntisLoginRequest;
 import at.schoolhub.auth.AuthDtos.UserDto;
+import at.schoolhub.classroom.ClassroomSync;
 import at.schoolhub.common.ApiException;
 import at.schoolhub.common.AppConfig;
 import at.schoolhub.untis.UntisCredentialService;
@@ -31,6 +32,8 @@ public class AuthService {
     UntisCredentialService credentials;
     @Inject
     TokenService tokens;
+    @Inject
+    ClassroomSync classroomSync;
 
     /** Meldet sich bei Untis an; legt den Benutzer beim ersten Mal an und speichert die Zugangsdaten verschlüsselt. */
     public LoginResponse loginWithUntis(UntisLoginRequest req) {
@@ -67,6 +70,7 @@ public class AuthService {
             return u;
         });
         credentials.save(user, login);
+        classroomSync.afterLogin(user);
         return response(user, true);
     }
 
