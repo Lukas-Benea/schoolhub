@@ -21,6 +21,21 @@ public interface AppConfig {
 
     Files files();
 
+    Moodle moodle();
+
+    interface Moodle {
+        /** {@code mock} oder {@code real}. */
+        @WithDefault("mock")
+        String mode();
+
+        /** Standard-Adresse der Moodle-Instanz der Schule, z. B. https://moodle.schule.at */
+        Optional<String> url();
+
+        default boolean isMock() {
+            return !"real".equalsIgnoreCase(mode());
+        }
+    }
+
     interface Files {
         /** Verzeichnis für hochgeladene Dateien (in Docker ein Volume). */
         String dir();

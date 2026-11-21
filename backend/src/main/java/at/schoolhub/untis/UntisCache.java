@@ -81,6 +81,13 @@ public class UntisCache {
         return read(userId, key).map(e -> e.fetchedAt);
     }
 
+    /** Einen Eintrag verwerfen (z. B. nach einer Abgabe in Moodle). */
+    public void evict(Long userId, String key) {
+        QuarkusTransaction.requiringNew().run(() ->
+                em.createQuery("delete from UntisCacheEntry e where e.userId = :u and e.cacheKey = :k")
+                        .setParameter("u", userId).setParameter("k", key).executeUpdate());
+    }
+
     public void evictUser(Long userId) {
         QuarkusTransaction.requiringNew().run(() ->
                 em.createQuery("delete from UntisCacheEntry e where e.userId = :u").setParameter("u", userId).executeUpdate());

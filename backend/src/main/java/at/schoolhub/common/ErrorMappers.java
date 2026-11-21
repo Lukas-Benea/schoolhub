@@ -30,6 +30,15 @@ public class ErrorMappers {
         return Response.status(status).entity(new ErrorBody("UNTIS_" + e.kind().name(), e.getMessage())).build();
     }
 
+    /** Sicherheitsnetz: Moodle-Fehler, die nicht schon im Service übersetzt wurden. */
+    @ServerExceptionMapper
+    public Response moodle(at.schoolhub.moodle.MoodleException e) {
+        LOG.warnf("Moodle-Fehler %s: %s", e.kind(), e.getMessage());
+        Response.Status status = e.kind() == at.schoolhub.moodle.MoodleException.Kind.BAD_CREDENTIALS
+                ? Response.Status.UNAUTHORIZED : Response.Status.BAD_GATEWAY;
+        return Response.status(status).entity(new ErrorBody("MOODLE_" + e.kind().name(), e.getMessage())).build();
+    }
+
     @ServerExceptionMapper
     public Response validation(ConstraintViolationException e) {
         String msg = e.getConstraintViolations().stream()

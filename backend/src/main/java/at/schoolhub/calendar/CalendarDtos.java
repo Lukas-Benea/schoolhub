@@ -10,13 +10,15 @@ public final class CalendarDtos {
     }
 
     /**
-     * Ein Termin. {@code source} ist {@code SCHOOLHUB} (in der App eingetragen) oder {@code UNTIS}
-     * (Prüfung aus dem Stundenplan, nur lesbar). {@code key} ist für beide eindeutig.
+     * Ein Termin. {@code source} ist {@code SCHOOLHUB} (in der App eingetragen), {@code UNTIS}
+     * (Prüfung aus dem Stundenplan) oder {@code MOODLE} (Abgabefrist); die letzten beiden sind nur lesbar.
+     * {@code key} ist eindeutig. {@code done} = Moodle-Aufgabe ist schon abgegeben.
      */
     public record EventDto(String key, Long id, String source, String scope, String kind, String kindLabel,
                            String title, String subjectCode, String subjectName, String description, LocalDate date,
                            LocalTime startTime, LocalTime endTime, Long classroomId, String classroomName,
-                           String createdBy, boolean canEdit, List<Integer> reminders, boolean customReminders) {
+                           String createdBy, boolean canEdit, List<Integer> reminders, boolean customReminders,
+                           boolean done) {
     }
 
     public record CalendarResponse(LocalDate from, LocalDate to, List<EventDto> events, boolean untisIncluded) {

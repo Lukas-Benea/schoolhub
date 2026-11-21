@@ -13,6 +13,8 @@ import at.schoolhub.classroom.ClassroomAccess;
 import at.schoolhub.classroom.ClassroomMember;
 import at.schoolhub.common.ApiException;
 import at.schoolhub.common.TimeProvider;
+import at.schoolhub.moodle.MoodleDtos;
+import at.schoolhub.moodle.MoodleService;
 import at.schoolhub.timetable.LessonStatus;
 import at.schoolhub.timetable.TimetableDtos.Lesson;
 import at.schoolhub.timetable.TimetableDtos.MetaSubject;
@@ -64,6 +66,8 @@ public class CalendarService {
     UntisCredentialService credentials;
     @Inject
     TimeProvider time;
+    @Inject
+    MoodleService moodle;
 
     // ── Lesen ─────────────────────────────────────────────────
 
@@ -89,6 +93,7 @@ public class CalendarService {
                 .map(e -> e.date() + "|" + e.subjectCode()).collect(Collectors.toSet());
         List<EventDto> all = new ArrayList<>(own);
         untis.stream().filter(e -> !covered.contains(e.date() + "|" + e.subjectCode())).forEach(all::add);
+        all.addAll(moodleDeadlines(me, from, to));
         all.sort(ORDER);
         return new CalendarResponse(from, to, all, untisIncluded);
     }
@@ -99,7 +104,8 @@ public class CalendarService {
         return events(me, today, today.plusDays(days)).events().stream()
                 .map(e -> {
                     long until = ChronoUnit.DAYS.between(today, e.date());
-                    return new UpcomingDto(e, until, until == 0 || e.reminders().contains((int) until));
+                    boolean remind = !e.done() && (until == 0 || e.reminders().contains((int) until));
+                    return new UpcomingDto(e, until, remind);
                 })
                 .toList();
     }
@@ -225,8 +231,27 @@ public class CalendarService {
                         l.subject().code(), subjectNames.getOrDefault(l.subject().code(), l.subject().name()),
                         text.contains(":") ? text.substring(text.indexOf(':') + 1).strip() : null,
                         l.date(), l.start(), l.end(), null, String.join(", ", l.klassen()), "Untis", false,
-                        defaults, false));
+                        defaults, false, false));
             }
+        }
+        return out;
+    }
+
+    /** Abgabefristen aus Moodle (nur wenn verbunden; Fehler blenden sie still aus). */
+    private List<EventDto> moodleDeadlines(AppUser me, LocalDate from, LocalDate to) {
+        List<EventDto> out = new ArrayList<>();
+        List<MoodleDtos.AssignmentDto> list = moodle.listQuietly(me);
+        if (list.isEmpty()) return out;
+        List<Integer> defaults = QuarkusTransaction.requiringNew().call(() -> Reminders.parse(UserSettings.forUser(me.id).reminderDays));
+        for (MoodleDtos.AssignmentDto a : list) {
+            if (a.dueDate() == null) continue;
+            var due = a.dueDate().atZone(time.zone());
+            LocalDate date = due.toLocalDate();
+            if (date.isBefore(from) || date.isAfter(to)) continue;
+            boolean done = a.state().equals("SUBMITTED") || a.state().equals("GRADED");
+            out.add(new EventDto("moodle-" + a.id(), null, "MOODLE", "CLASS", EventKind.ABGABE.name(), "Moodle-Abgabe",
+                    a.name(), a.courseShort(), a.courseName(), done ? "Bereits abgegeben." : null, date,
+                    due.toLocalTime(), null, null, a.courseShort(), "Moodle", false, defaults, false, done));
         }
         return out;
     }
@@ -240,7 +265,7 @@ public class CalendarService {
         return new EventDto("e-" + e.id, e.id, "SCHOOLHUB", e.scope.name(), e.kind.name(), e.kind.label(), e.title,
                 e.subjectCode, null, e.description, e.date, e.startTime, e.endTime, e.classroomId,
                 e.classroomId == null ? null : roomNames.get(e.classroomId),
-                e.owner.displayName, canEdit, reminders, custom.containsKey(e.id));
+                e.owner.displayName, canEdit, reminders, custom.containsKey(e.id), false);
     }
 
     private Map<Long, List<Integer>> reminderMap(AppUser me, List<Long> eventIds) {
