@@ -63,6 +63,7 @@ export class CommandPalette {
       { id: 'p-plan', group: 'Seiten', icon: 'timetable', title: 'Stundenplan', detail: 'Wochen- und Tagesansicht', run: go('/stundenplan') },
       { id: 'p-kalender', group: 'Seiten', icon: 'calendar', title: 'Kalender', detail: 'Schularbeiten, Tests, Abgaben, Termine', run: go('/kalender') },
       { id: 'a-termin', group: 'Aktionen', icon: 'plus', title: 'Termin eintragen', detail: 'Prüfung, Abgabe oder privater Termin', run: () => this.navigate(['/kalender'], { neu: '1' }) },
+      ...(this.auth.isAdmin() ? [] : [{ id: 'p-abgaben', group: 'Seiten', icon: 'upload', title: 'Abgaben', detail: 'Moodle-Aufgaben und Fristen', run: go('/abgaben') }]),
       ...(this.auth.user()?.role === 'SCHUELER'
         ? [{ id: 'p-abw', group: 'Seiten', icon: 'clipboard', title: 'Abwesenheiten', detail: 'Fehlzeiten und Entschuldigungen', run: go('/abwesenheiten') }]
         : []),

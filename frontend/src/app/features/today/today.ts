@@ -39,6 +39,7 @@ export class TodayPage {
   protected readonly until = untilText;
   /** Termine, an die heute erinnert wird (laut eigenen Erinnerungs-Einstellungen). */
   protected readonly excuses = inject(AbsenceStore).open;
+  protected readonly upcomingOpen = computed(() => this.upcoming().filter((u) => !u.event.done));
   protected readonly reminders = computed(() => this.upcoming().filter((u) => u.remindToday && u.daysUntil > 0));
   protected readonly rel = relativeTime;
   protected readonly error = signal<string | null>(null);

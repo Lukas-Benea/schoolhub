@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
+import { MoodleStore } from '../../core/moodle-store.service';
 import { MetaSubject, Settings } from '../../core/api.types';
 import { AuthService } from '../../core/auth.service';
 import { errorCode, errorMessage } from '../../core/errors';
@@ -10,7 +12,7 @@ import { REMINDER_CHOICES, reminderText } from '../../shared/event-kinds';
 
 @Component({
   selector: 'sh-settings',
-  imports: [Icon],
+  imports: [Icon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
@@ -19,6 +21,7 @@ export class SettingsPage {
   private readonly api = inject(Api);
   protected readonly auth = inject(AuthService);
   protected readonly theme = inject(ThemeService);
+  protected readonly moodle = inject(MoodleStore);
 
   protected readonly settings = signal<Settings | null>(null);
   protected readonly subjects = signal<MetaSubject[]>([]);

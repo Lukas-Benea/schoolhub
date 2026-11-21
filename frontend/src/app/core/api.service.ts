@@ -2,7 +2,7 @@ import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  Absence, AbsenceResponse, AdminStatus, AnnouncementPage, AuthConfig, CalendarEvent, CalendarOptions, CalendarResponse, EventInput, UpcomingEvent, ChatMessage, ChatSearchHit, ChatSummary, Contact, MessagePage, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
+  Absence, AbsenceResponse, MoodleAssignmentDetail, MoodleAssignmentList, MoodleStatus, AdminStatus, AnnouncementPage, AuthConfig, CalendarEvent, CalendarOptions, CalendarResponse, EventInput, UpcomingEvent, ChatMessage, ChatSearchHit, ChatSummary, Contact, MessagePage, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
   FolderEntry, Member, LoginResponse, LoginType, RefreshResponse, SearchHit, Settings,
   TimetableMeta, TimetableResponse, TodayResponse, User,
 } from './api.types';
@@ -265,5 +265,37 @@ export class Api {
 
   undoHandedIn(id: number) {
     return this.http.delete<void>(`/api/absences/${id}/handed-in`);
+  }
+
+  // ── Moodle ────────────────────────────────────────────────
+
+  moodleStatus() {
+    return this.http.get<MoodleStatus>('/api/moodle/status');
+  }
+
+  moodleConnect(body: { baseUrl?: string; username?: string; password?: string; token?: string }) {
+    return this.http.post<MoodleStatus>('/api/moodle/connect', body);
+  }
+
+  moodleDisconnect() {
+    return this.http.delete<void>('/api/moodle/connect');
+  }
+
+  moodleAssignments() {
+    return this.http.get<MoodleAssignmentList>('/api/moodle/assignments');
+  }
+
+  moodleAssignment(id: number) {
+    return this.http.get<MoodleAssignmentDetail>(`/api/moodle/assignments/${id}`);
+  }
+
+  moodleSaveDraft(id: number, files: File[]): Observable<HttpEvent<MoodleAssignmentDetail>> {
+    const form = new FormData();
+    files.forEach((f) => form.append('files', f, f.name));
+    return this.http.post<MoodleAssignmentDetail>(`/api/moodle/assignments/${id}/draft`, form, { reportProgress: true, observe: 'events' });
+  }
+
+  moodleSubmit(id: number, acceptStatement: boolean) {
+    return this.http.post<MoodleAssignmentDetail>(`/api/moodle/assignments/${id}/submit`, { confirmed: true, acceptStatement });
   }
 }

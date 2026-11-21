@@ -1,0 +1,115 @@
+<div class="backdrop" (click)="closed.emit()"></div>
+<section class="sheet" role="dialog" aria-modal="true" aria-label="Aufgabe">
+  <header>
+    @if (detail(); as d) { <span class="course">{{ d.assignment.courseShort }}</span> } @else { <span></span> }
+    <button type="button" class="btn ghost icon" (click)="closed.emit()" aria-label="Schließen"><sh-icon name="close" /></button>
+  </header>
+
+  @if (detail(); as d) {
+    <h2>{{ d.assignment.name }}</h2>
+    <p class="due" [class.late]="d.assignment.state === 'OVERDUE'">
+      <sh-icon name="clock" [size]="16" /> Fällig: {{ dueText() }}
+      @if (d.assignment.state === 'OVERDUE' && d.assignment.cutoffDate) {
+        <small>Späte Abgabe noch bis {{ fmt.dayMonth(d.assignment.cutoffDate.slice(0, 10)) }} möglich.</small>
+      }
+    </p>
+
+    @if (d.introHtml) {
+      <div class="intro" [innerHTML]="d.introHtml"></div>
+    }
+
+    <section class="mine">
+      <h3>Deine Abgabe
+        @switch (d.assignment.state) {
+          @case ('SUBMITTED') { <span class="pill ok">Abgegeben</span> }
+          @case ('GRADED') { <span class="pill ok">Bewertet{{ d.assignment.grade ? ': ' + d.assignment.grade : '' }}</span> }
+          @case ('DRAFT') { <span class="pill draft">Entwurf, noch nicht abgegeben</span> }
+        }
+      </h3>
+      @if (d.files.length) {
+        <ul class="files">
+          @for (f of d.files; track f.name) {
+            <li><sh-icon name="file" [size]="18" /><span>{{ f.name }}</span><small>{{ size(f.size) }}</small></li>
+          }
+        </ul>
+      } @else {
+        <p class="muted">Noch keine Datei hochgeladen.</p>
+      }
+
+      @if (d.canEdit) {
+        <div class="drop" [class.dragging]="dragging()" (dragover)="$event.preventDefault(); dragging.set(true)"
+          (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+          <input #fileInput type="file" multiple hidden (change)="onPicked(fileInput.files)" [attr.accept]="d.fileTypes || null" />
+          @if (picked().length) {
+            <ul class="picked">
+              @for (f of picked(); track $index) {
+                <li>
+                  <span>{{ f.name }}</span><small>{{ size(f.size) }}</small>
+                  <button type="button" (click)="removePicked($index)" [attr.aria-label]="f.name + ' entfernen'"><sh-icon name="close" [size]="14" /></button>
+                </li>
+              }
+            </ul>
+          }
+          <div class="drop-actions">
+            <button type="button" class="btn" (click)="pick()"><sh-icon name="upload" [size]="16" /> Dateien wählen</button>
+            @if (picked().length) {
+              <button type="button" class="btn primary" (click)="saveDraft()" [disabled]="uploading() !== null">
+                {{ uploading() !== null ? 'Lädt hoch … ' + uploading() + ' %' : 'Als Entwurf speichern' }}
+              </button>
+            }
+          </div>
+          <small class="muted">
+            @if (d.maxFiles) { Höchstens {{ d.maxFiles }} {{ d.maxFiles === 1 ? 'Datei' : 'Dateien' }}, }
+            je bis {{ size(d.maxBytes) }}.
+            @if (d.files.length) { Neue Dateien ersetzen die bisherigen Entwurfsdateien. }
+          </small>
+        </div>
+      }
+
+      @if (d.canSubmit) {
+        <div class="final">
+          <p>Der Entwurf ist noch nicht abgegeben. Die Lehrkraft sieht ihn erst nach der endgültigen Abgabe.</p>
+          <button type="button" class="btn primary big" (click)="openConfirm()">Endgültig abgeben</button>
+        </div>
+      }
+    </section>
+
+    @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+
+    <a class="btn ghost small external" [href]="d.assignment.url" target="_blank" rel="noopener noreferrer">In Moodle öffnen</a>
+  } @else if (error()) {
+    <p class="alert" role="alert">{{ error() }}</p>
+  } @else {
+    <div class="skeleton" style="height: 200px"></div>
+  }
+</section>
+
+@if (confirmOpen() && detail(); as d) {
+  <div class="confirm-backdrop" (click)="confirmOpen.set(false)"></div>
+  <section class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Endgültig abgeben?</h2>
+    <p>Du gibst „{{ d.assignment.name }}“ mit {{ d.files.length === 1 ? 'dieser Datei' : 'diesen ' + d.files.length + ' Dateien' }} ab:</p>
+    <ul class="files">
+      @for (f of d.files; track f.name) {
+        <li><sh-icon name="file" [size]="16" /><span>{{ f.name }}</span><small>{{ size(f.size) }}</small></li>
+      }
+    </ul>
+    <p class="warn"><sh-icon name="alert" [size]="16" /> Danach kannst du die Abgabe nicht mehr ändern.</p>
+    <label class="check">
+      <input type="checkbox" [checked]="checked()" (change)="checked.set($any($event.target).checked)" />
+      Ich habe die Dateien geprüft, das ist meine endgültige Version.
+    </label>
+    @if (d.requiresStatement) {
+      <label class="check">
+        <input type="checkbox" [checked]="statementAccepted()" (change)="statementAccepted.set($any($event.target).checked)" />
+        {{ d.statement }}
+      </label>
+    }
+    <footer>
+      <button type="button" class="btn" (click)="confirmOpen.set(false)">Abbrechen</button>
+      <button type="button" class="btn primary" (click)="submit()" [disabled]="!canConfirm()">
+        {{ submitting() ? 'Wird abgegeben …' : 'Endgültig abgeben' }}
+      </button>
+    </footer>
+  </section>
+}

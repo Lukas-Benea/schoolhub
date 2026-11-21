@@ -37,7 +37,7 @@
 }
 
 <ng-template #pill let-e>
-  <button type="button" class="pill" [class.private]="e.scope === 'PRIVATE'" [class.untis]="e.source === 'UNTIS'"
+  <button type="button" class="pill" [class.private]="e.scope === 'PRIVATE'" [class.untis]="e.source === 'UNTIS'" [class.done]="e.done"
     [style.--k]="color(e.kind)" [style.--ks]="soft(e.kind)" (click)="$event.stopPropagation(); detail.set(e)"
     [attr.aria-label]="e.kindLabel + ': ' + e.title">
     @if (e.startTime) { <span class="t">{{ hm(e.startTime) }}</span> }
@@ -114,7 +114,7 @@
           </header>
           @for (e of g.events; track e.key) {
             <button type="button" class="agenda-item wide" [style.--k]="color(e.kind)" (click)="detail.set(e)">
-              <span class="kind">{{ e.kindLabel }}@if (e.scope === 'PRIVATE') {, privat}@if (e.source === 'UNTIS') {, aus Untis}</span>
+              <span class="kind">{{ e.kindLabel }}@if (e.scope === 'PRIVATE') {, privat}@if (e.source === 'UNTIS') {, aus Untis}@if (e.done) {, erledigt}</span>
               <strong>{{ e.title }}</strong>
               <small>{{ timeOf(e) || 'ganztägig' }}@if (e.classroomName) {, {{ e.classroomName }}}@if (e.description) {. {{ e.description }}}</small>
             </button>

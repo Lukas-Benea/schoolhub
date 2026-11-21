@@ -4,8 +4,8 @@
 Klassenkommunikation (wie Teams) und Abgaben (wie Moodle) in einer App: am Desktop und am Handy,
 hell und dunkel.
 
-> Status: **Stufe 5 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite, Stundenplan,
-> Klassenräume, Chats in Echtzeit, Prüfungskalender und Abwesenheiten mit Entschuldigungsfristen.
+> Status: **Stufe 6 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite, Stundenplan,
+> Klassenräume, Chats in Echtzeit, Prüfungskalender, Abwesenheiten und Moodle-Abgaben.
 > Was noch kommt, steht in der [Roadmap](ROADMAP.md).
 
 <!-- Screenshots: Bilder in docs/screenshots/ ablegen, dann die Platzhalter ersetzen -->
@@ -46,6 +46,9 @@ hell und dunkel.
 - **Abwesenheiten**: Fehlzeiten aus Untis mit Entschuldigungsfrist (einstellbar, Standard 7 Tage
   ab Gesundmeldung). Auf der Startseite steht dann z. B. „Noch 5 Tage: Entschuldigung abgeben“; der
   Hinweis verschwindet, sobald die Abwesenheit entschuldigt ist. Mit Vorlage zum Ausdrucken.
+- **Moodle-Abgaben**: Alle Aufgaben aus Moodle mit Frist und Stand (offen, Entwurf, überfällig,
+  abgegeben, bewertet). Fristen erscheinen auch im Kalender. Dateien lassen sich direkt hochladen,
+  und die endgültige Abgabe geht erst nach einem Bestätigungsdialog raus.
 - **Demo-Modus**: eine erfundene Beispielschule (HTL, vier Klassen, 13 Lehrkräfte, Vertretungen
   und Entfälle jede Woche, Klassenlisten, Beispiel-Ankündigungen und Unterlagen). So lässt sich die
   App ganz ohne Untis-Zugang vorführen.
@@ -98,6 +101,15 @@ Benutzername, Passwort und Secret stehen **nicht** in der `.env`. Sie werden bei
 und im Backend mit AES-256-GCM verschlüsselt gespeichert, damit es sich nach Ablauf der
 Untis-Sitzung selbst neu anmelden kann. Sie erreichen nie das Frontend und stehen nie in Logs.
 
+## Mit Moodle verbinden
+
+1. In der `.env` `MOODLE_MODE=real` und `MOODLE_URL=https://moodle.eure-schule.at` eintragen und das Backend neu starten.
+2. In der App unter **Abgaben** verbinden: mit Moodle-Benutzername und -Passwort, oder bei
+   Microsoft-Login mit dem **Sicherheitsschlüssel** (Moodle → Profil → Einstellungen →
+   Sicherheitsschlüssel → „Moodle mobile web service“).
+
+Voraussetzung: Die Schule hat die Moodle-App freigeschaltet (dann sind die Web-Services aktiv).
+
 ## Entwicklung
 
 | Teil | Befehl | Adresse |
@@ -107,7 +119,7 @@ Untis-Sitzung selbst neu anmelden kann. Sie erreichen nie das Frontend und stehe
 | API-Dokumentation (Swagger UI) | – | http://localhost:8081/api/docs |
 
 ```bash
-cd backend && mvn test        # 126 Tests: Untis-Client (WireMock), Cache, Auth, Stundenplan, Klassenräume, Dateien, Chats inkl. WebSocket, Kalender, Abwesenheiten …
+cd backend && mvn test        # 144 Tests: Untis- und Moodle-Client (WireMock), Cache, Auth, Stundenplan, Klassenräume, Dateien, Chats inkl. WebSocket, Kalender, Abwesenheiten, Abgaben …
 ```
 
 ```bash

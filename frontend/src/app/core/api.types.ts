@@ -371,7 +371,7 @@ export type EventKind = 'SCHULARBEIT' | 'TEST' | 'ABGABE' | 'TERMIN';
 export interface CalendarEvent {
   key: string;
   id: number | null;
-  source: 'SCHOOLHUB' | 'UNTIS';
+  source: 'SCHOOLHUB' | 'UNTIS' | 'MOODLE';
   scope: 'CLASS' | 'PRIVATE';
   kind: EventKind;
   kindLabel: string;
@@ -388,6 +388,8 @@ export interface CalendarEvent {
   canEdit: boolean;
   reminders: number[];
   customReminders: boolean;
+  /** Moodle-Aufgabe ist schon abgegeben. */
+  done: boolean;
 }
 
 export interface CalendarResponse {
@@ -455,4 +457,58 @@ export interface AbsenceResponse {
   summary: { total: number; open: number; overdue: number; excused: number; handedIn: number; schoolDays: number };
   fetchedAt: string | null;
   stale: boolean;
+}
+
+// ── Moodle (Stufe 6) ────────────────────────────────────────
+
+export interface MoodleStatus {
+  mode: 'mock' | 'real';
+  connected: boolean;
+  baseUrl: string | null;
+  defaultUrl: string;
+  siteName: string | null;
+  fullName: string | null;
+  connectedAt: string | null;
+}
+
+export type AssignmentState = 'OPEN' | 'DRAFT' | 'OVERDUE' | 'SUBMITTED' | 'GRADED' | 'CLOSED' | 'NOT_OPEN';
+
+export interface MoodleAssignment {
+  id: number;
+  cmid: number;
+  courseId: number;
+  courseShort: string;
+  courseName: string;
+  name: string;
+  dueDate: string | null;
+  cutoffDate: string | null;
+  allowFrom: string | null;
+  state: AssignmentState;
+  daysLeft: number | null;
+  status: string;
+  fileCount: number;
+  modified: string | null;
+  grade: string | null;
+  canSubmit: boolean;
+  late: boolean;
+  url: string;
+}
+
+export interface MoodleAssignmentList {
+  assignments: MoodleAssignment[];
+  fetchedAt: string;
+  siteName: string | null;
+}
+
+export interface MoodleAssignmentDetail {
+  assignment: MoodleAssignment;
+  introHtml: string;
+  files: { name: string; size: number; modified: string | null }[];
+  maxFiles: number;
+  maxBytes: number;
+  fileTypes: string;
+  canEdit: boolean;
+  canSubmit: boolean;
+  requiresStatement: boolean;
+  statement: string | null;
 }

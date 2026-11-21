@@ -30,6 +30,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/calendar/calendar').then((m) => m.CalendarPage),
       },
       {
+        path: 'abgaben',
+        title: 'Abgaben – SchoolHub',
+        loadComponent: () => import('./features/moodle/assignments').then((m) => m.AssignmentsPage),
+      },
+      {
         path: 'abwesenheiten',
         title: 'Abwesenheiten – SchoolHub',
         loadComponent: () => import('./features/absences/absences').then((m) => m.AbsencesPage),

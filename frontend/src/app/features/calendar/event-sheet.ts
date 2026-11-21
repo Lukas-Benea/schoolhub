@@ -34,7 +34,9 @@ import { Icon } from '../../shared/icon';
           <div><dt><sh-icon name="book" [size]="16" /></dt><dd>{{ event().subjectCode }}</dd></div>
         }
         <div><dt><sh-icon name="user" [size]="16" /></dt><dd>
-          @if (event().source === 'UNTIS') { Aus dem Untis-Stundenplan } @else { Eingetragen von {{ event().createdBy }} }
+          @if (event().source === 'UNTIS') { Aus dem Untis-Stundenplan }
+          @else if (event().source === 'MOODLE') { Abgabefrist aus Moodle@if (event().done) {, bereits abgegeben} }
+          @else { Eingetragen von {{ event().createdBy }} }
         </dd></div>
       </dl>
       @if (event().description) {
@@ -56,11 +58,19 @@ import { Icon } from '../../shared/icon';
             } @else { (Standard aus den Einstellungen) }
           </p>
         } @else {
-          <p class="muted">{{ text(event().reminders) }} (Standard). Prüfungen aus Untis lassen sich nicht einzeln einstellen.</p>
+          <p class="muted">{{ text(event().reminders) }} (Standard). Termine aus Untis und Moodle lassen sich nicht einzeln einstellen.</p>
         }
       </section>
 
       @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+
+      @if (event().source === 'MOODLE') {
+        <footer>
+          <a class="btn primary" routerLink="/abgaben" [queryParams]="{ aufgabe: event().key.replace('moodle-', '') }" (click)="closed.emit()">
+            <sh-icon name="upload" [size]="16" /> {{ event().done ? 'Abgabe ansehen' : 'Zur Abgabe' }}
+          </a>
+        </footer>
+      }
 
       @if (event().canEdit) {
         <footer>

@@ -1,0 +1,7 @@
+Übung 07: Java Streams
+
+1. Lies die Datei schueler.csv ein und gib alle Schüler:innen der 4BHITM aus.
+2. Berechne den Notendurchschnitt pro Fach mit Collectors.groupingBy.
+3. Finde die drei besten Schüler:innen in POS.
+
+Abgabe: als ZIP im Ordner POS, Dateiname nachname_ue07.zip

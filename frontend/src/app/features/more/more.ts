@@ -4,6 +4,7 @@ import { AuthService } from '../../core/auth.service';
 import { ClassroomStore } from '../../core/classroom-store.service';
 import { PaletteService } from '../../core/palette.service';
 import { AbsenceStore } from '../../core/absence-store.service';
+import { MoodleStore } from '../../core/moodle-store.service';
 import { Icon } from '../../shared/icon';
 
 /** "Mehr" am Handy: alles, was nicht in die untere Leiste passt. */
@@ -17,6 +18,11 @@ import { Icon } from '../../shared/icon';
       @if (!auth.isAdmin()) {
         <a routerLink="/klassen"><sh-icon name="users" /> <span>Klassen</span>
           @if (classrooms.unread()) { <em>{{ classrooms.unread() }} neu</em> }
+          <sh-icon name="right" [size]="18" /></a>
+      }
+      @if (!auth.isAdmin()) {
+        <a routerLink="/abgaben"><sh-icon name="upload" /> <span>Abgaben</span>
+          @if (moodle.urgent()) { <em class="warn">{{ moodle.urgent() }} bald fällig</em> }
           <sh-icon name="right" [size]="18" /></a>
       }
       @if (auth.user()?.role === 'SCHUELER') {
@@ -55,4 +61,5 @@ export class MorePage {
   protected readonly classrooms = inject(ClassroomStore);
   protected readonly palette = inject(PaletteService);
   protected readonly absences = inject(AbsenceStore);
+  protected readonly moodle = inject(MoodleStore);
 }

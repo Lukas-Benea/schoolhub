@@ -1,0 +1,111 @@
+<header class="head">
+  <h1>Abgaben</h1>
+  @if (store.status(); as s) {
+    @if (s.connected) {
+      <p>
+        Verbunden mit {{ s.siteName }} als {{ s.fullName }}.
+        <button type="button" class="link" (click)="disconnect()">Verbindung trennen</button>
+      </p>
+    } @else {
+      <p>Verbinde dein Moodle-Konto, dann siehst du hier alle Abgabefristen und kannst Dateien direkt abgeben.</p>
+    }
+  }
+</header>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+
+@if (store.status(); as s) {
+  @if (!s.connected) {
+    <section class="connect">
+      @if (s.mode === 'mock') {
+        <div class="demo">
+          <p><strong>Demo-Modus.</strong> Ein Beispiel-Moodle mit Kursen der 4BHITM ist bereit.</p>
+          <button type="button" class="btn primary" (click)="connect(true)" [disabled]="busy()">Demo-Moodle verbinden</button>
+        </div>
+      } @else {
+        <div class="field">
+          <label for="m-url">Moodle-Adresse</label>
+          <input id="m-url" name="url" [(ngModel)]="baseUrl" placeholder="https://moodle.schule.at" autocomplete="url" />
+        </div>
+        <div class="tabs" role="tablist" aria-label="Anmeldeart">
+          <button type="button" role="tab" [attr.aria-selected]="mode() === 'PASSWORD'" (click)="mode.set('PASSWORD')">Benutzername und Passwort</button>
+          <button type="button" role="tab" [attr.aria-selected]="mode() === 'TOKEN'" (click)="mode.set('TOKEN')">Sicherheitsschlüssel</button>
+        </div>
+        <form (ngSubmit)="connect()">
+          @if (mode() === 'PASSWORD') {
+            <div class="field">
+              <label for="m-user">Moodle-Benutzername</label>
+              <input id="m-user" name="user" [(ngModel)]="username" autocomplete="username" autocapitalize="none" />
+            </div>
+            <div class="field">
+              <label for="m-pw">Passwort</label>
+              <input id="m-pw" name="pw" type="password" [(ngModel)]="password" autocomplete="current-password" />
+              <span class="hint">Das Passwort wird nicht gespeichert, nur der Zugangsschlüssel, den Moodle dafür ausgibt.</span>
+            </div>
+          } @else {
+            <div class="field">
+              <label for="m-token">Sicherheitsschlüssel</label>
+              <input id="m-token" name="token" [(ngModel)]="token" autocomplete="off" spellcheck="false" />
+              <span class="hint">
+                Für Schulen mit Microsoft-Anmeldung: In Moodle unter Profil, Einstellungen, „Sicherheitsschlüssel“
+                den Schlüssel für „Moodle mobile web service“ kopieren.
+              </span>
+            </div>
+          }
+          <button type="submit" class="btn primary" [disabled]="busy()">{{ busy() ? 'Wird verbunden …' : 'Verbinden' }}</button>
+        </form>
+      }
+    </section>
+  } @else if (store.assignments(); as list) {
+    <section class="group" aria-label="Zu erledigen">
+      <h2>Zu erledigen <span>{{ todo().length }}</span></h2>
+      @for (a of todo(); track a.id) {
+        <ng-container *ngTemplateOutlet="row; context: { $implicit: a }" />
+      } @empty {
+        <p class="empty"><sh-icon name="check" [size]="18" /> Alles abgegeben. Gut gemacht!</p>
+      }
+    </section>
+
+    @if (done().length) {
+      <section class="group" aria-label="Erledigt">
+        <button type="button" class="toggle" (click)="showDone.set(!showDone())" [attr.aria-expanded]="showDone()">
+          <h2>Erledigt <span>{{ done().length }}</span></h2>
+          <sh-icon [name]="showDone() ? 'left' : 'right'" [size]="18" />
+        </button>
+        @if (showDone()) {
+          @for (a of done(); track a.id) {
+            <ng-container *ngTemplateOutlet="row; context: { $implicit: a }" />
+          }
+        }
+      </section>
+    }
+  } @else {
+    <div class="skeleton" style="height: 72px; margin-bottom: 0.5rem"></div>
+    <div class="skeleton" style="height: 72px"></div>
+  }
+}
+
+<ng-template #row let-a>
+  <button type="button" class="row" [class]="a.state" (click)="openAssignment(a)">
+    <span class="due">
+      <small>{{ due(a).day }}</small>
+      <strong>{{ due(a).date }}</strong>
+      <small>{{ due(a).time }}</small>
+    </span>
+    <span class="body">
+      <strong>{{ a.name }}</strong>
+      <span class="meta">
+        <span class="course">{{ a.courseShort }}</span>
+        @if (a.state !== 'SUBMITTED' && a.state !== 'GRADED') { <span>{{ countdown(a) }}</span> }
+        @if (a.fileCount) { <span><sh-icon name="paperclip" [size]="13" /> {{ a.fileCount }}</span> }
+      </span>
+    </span>
+    <span class="state">{{ stateLabel(a) }}</span>
+  </button>
+</ng-template>
+
+@if (open(); as id) {
+  <sh-assignment-sheet [assignmentId]="id" (closed)="closeSheet()" (changed)="onChanged()" />
+}

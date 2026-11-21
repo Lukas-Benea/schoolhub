@@ -30,6 +30,28 @@
   }
 </section>
 
+@if (!auth.isAdmin()) {
+  <section class="group">
+    <div class="group-head">
+      <h2>Moodle</h2>
+    </div>
+    <div class="account">
+      <div>
+        @if (moodle.status(); as m) {
+          @if (m.connected) {
+            <strong>Verbunden mit {{ m.siteName }}</strong>
+            <span class="muted">als {{ m.fullName }}, {{ m.baseUrl }}</span>
+          } @else {
+            <strong>Nicht verbunden</strong>
+            <span class="muted">Verbinde Moodle, um Abgabefristen zu sehen und Dateien abzugeben.</span>
+          }
+        }
+      </div>
+      <a class="btn" routerLink="/abgaben">{{ moodle.status()?.connected ? 'Abgaben öffnen' : 'Verbinden' }}</a>
+    </div>
+  </section>
+}
+
 <section class="group">
   <div class="group-head">
     <h2>Darstellung</h2>

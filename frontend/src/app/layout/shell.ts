@@ -6,6 +6,7 @@ import { AuthService } from '../core/auth.service';
 import { ClassroomStore } from '../core/classroom-store.service';
 import { ChatStore } from '../core/chat-store.service';
 import { AbsenceStore } from '../core/absence-store.service';
+import { MoodleStore } from '../core/moodle-store.service';
 import { RealtimeService } from '../core/realtime.service';
 import { Title } from '@angular/platform-browser';
 import { ConfirmDialog } from '../shared/confirm-dialog';
@@ -38,6 +39,7 @@ export class Shell {
   protected readonly classrooms = inject(ClassroomStore);
   protected readonly chats = inject(ChatStore);
   protected readonly absences = inject(AbsenceStore);
+  protected readonly moodle = inject(MoodleStore);
   private readonly realtime = inject(RealtimeService);
   private readonly title = inject(Title);
 
@@ -51,6 +53,7 @@ export class Shell {
       { path: '/klassen', label: 'Klassen', icon: 'users', badge: this.classrooms.unread() },
     ];
     if (!this.auth.isAdmin()) items.push({ path: '/chats', label: 'Chats', icon: 'message', badge: this.chats.unread() });
+    if (!this.auth.isAdmin()) items.push({ path: '/abgaben', label: 'Abgaben', icon: 'upload', badge: this.moodle.urgent() });
     if (this.auth.user()?.role === 'SCHUELER') {
       items.push({ path: '/abwesenheiten', label: 'Abwesenheiten', icon: 'clipboard', badge: this.absences.open().length });
     }
@@ -68,7 +71,7 @@ export class Shell {
       admin
         ? { path: '/klassen', label: 'Klassen', icon: 'users', badge: this.classrooms.unread() }
         : { path: '/chats', label: 'Chats', icon: 'message', badge: this.chats.unread() },
-      { path: '/mehr', label: 'Mehr', icon: 'more', badge: admin ? 0 : this.classrooms.unread() + this.absences.open().length },
+      { path: '/mehr', label: 'Mehr', icon: 'more', badge: admin ? 0 : this.classrooms.unread() + this.absences.open().length + this.moodle.urgent() },
     ];
   });
 
@@ -89,6 +92,7 @@ export class Shell {
     this.auth.refreshUser();
     this.classrooms.refresh();
     this.absences.refresh();
+    this.moodle.refresh();
     if (!this.auth.isAdmin()) {
       this.chats.refresh();
       this.realtime.start();

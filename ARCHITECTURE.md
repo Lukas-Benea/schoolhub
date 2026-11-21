@@ -45,6 +45,7 @@ schoolhub/
 │   │   ├── timetable/      # Mapping → Lessons, REST, Fachfarben, Notizen
 │   │   ├── today/          # Aggregation für die Startseite
 │   │   ├── absence/        # Abwesenheiten, Entschuldigungsfristen
+│   │   ├── moodle/         # Moodle-Client, Mock, Aufgaben und Abgaben
 │   │   ├── calendar/       # Termine, Erinnerungen, Untis-Prüfungen
 │   │   ├── chat/           # Chats, Nachrichten, WebSocket (ChatSocket, ChatHub, Tickets)
 │   │   ├── classroom/      # Klassenräume, Mitglieder, Ankündigungen, Kommentare, Sync
@@ -63,6 +64,7 @@ schoolhub/
         │   ├── today/
         │   ├── timetable/  # Woche, Tag, Stunden-Detail mit Farbe und Notiz
         │   ├── absences/   # Fristen, Verlauf, Vorlage zum Drucken
+        │   ├── moodle/     # Abgaben-Liste, Aufgabe mit Upload und Bestätigungsdialog
         │   ├── calendar/   # Monat, Woche, Liste, Termin-Editor, Details mit Erinnerungen
         │   ├── chats/      # Chatliste, Unterhaltung, neuer Chat
         │   ├── classrooms/ # Klassenliste, Klassenraum mit Ankündigungen, Dateien, Mitgliedern
@@ -109,7 +111,7 @@ schoolhub/
 | user_settings.**reminder_days** | Standard-Erinnerungen, z. B. „7,3,1“ |
 | **absence_handed_in** | (user_id, absence_id), handed_in_at – eigene Markierung „abgegeben“; die Abwesenheiten selbst kommen live aus Untis (Cache) |
 | user_settings.**excuse_deadline_days** | Frist in Tagen ab Gesundmeldung (1–30, Standard 7) |
-| moodle_account, moodle_submission | Stufe 6 |
+| **moodle_account** | user_id (PK), base_url, token_enc (AES-GCM), moodle_user_id, full_name, site_name, connected_at – Aufgaben und Abgaben kommen live aus Moodle (Cache) |
 | push_subscription, notification | Stufe 7 |
 | grade_entry, homework, poll, poll_vote, ical_token | Stufe 8 |
 
@@ -193,8 +195,19 @@ Fremde Klassenräume antworten mit **404** (nicht 403), damit ihre IDs nicht err
 | GET | `/api/absences/reminders` | offene und überfällige Entschuldigungen, nach Frist sortiert |
 | POST/DELETE | `/api/absences/{id}/handed-in` | „abgegeben“ markieren bzw. zurücknehmen |
 
+### Stufe 6
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/api/moodle/status` | Modus, verbunden?, Seite, Name |
+| POST/DELETE | `/api/moodle/connect` | verbinden (`baseUrl` + `username`/`password` oder `token`; Demo: leer) bzw. trennen |
+| GET | `/api/moodle/assignments` | Aufgaben mit Frist, Zustand, Resttagen (15-Minuten-Cache) |
+| GET | `/api/moodle/assignments/{id}` | Beschreibung, eigene Dateien, Limits, Erklärung |
+| POST | `/api/moodle/assignments/{id}/draft` | Dateien als Entwurf speichern (multipart `files`, ersetzt den Entwurf) |
+| POST | `/api/moodle/assignments/{id}/submit` | endgültig abgeben – nur mit `{"confirmed": true}` (+ `acceptStatement`) |
+
 ### Später (Auszug)
-`/api/moodle/**` · `/api/push/**` · `/api/tools/**` · `/api/ical/{token}.ics`
+`/api/push/**` · `/api/tools/**` · `/api/ical/{token}.ics`
 
 ## Klassenräume (Stufe 2)
 
@@ -236,6 +249,14 @@ Client ──POST /api/chats/{id}/messages► ChatResource ──(nach Commit)�
 - **Quelle:** `GET /WebUntis/api/classreg/absences/students?studentId=…&startDate=…&endDate=…&excuseStatusId=-1` mit der Sitzung aus `authenticate` bzw. dem Secret-Login. Nicht offiziell dokumentiert; mit WireMock getestet. Lehrkräfte und Admins bekommen `supported: false`.
 - **Fristen** (`ExcuseRules`): Gesundmeldung = nächster Werktag nach dem letzten Fehltag (kurze Abwesenheit, d. h. ein Tag und Ende vor 13 Uhr: derselbe Tag). Frist = Gesundmeldung + `excuse_deadline_days` Kalendertage. Zustände: `ONGOING` → `OPEN` → `OVERDUE`; `HANDED_IN` (eigene Markierung) und `EXCUSED` (laut Untis) beenden die Erinnerung.
 - **Stufe 7** schickt aus `/api/absences/reminders` tägliche Push-Erinnerungen.
+
+## Moodle (Stufe 6)
+
+- **Schnittstelle:** Moodle-Web-Services wie in der Moodle-App: Token über `/login/token.php?service=moodle_mobile_app`, dann `core_webservice_get_site_info`, `core_enrol_get_users_courses`, `mod_assign_get_assignments`, `mod_assign_get_submission_status`, Upload über `/webservice/upload.php` in den Entwurfsbereich, `mod_assign_save_submission`, `mod_assign_submit_for_grading`.
+- **Anmeldung:** Das Passwort wird nicht gespeichert, nur der Token (verschlüsselt). Bei Microsoft-Login kopiert man den Schlüssel aus Moodle (Profil → Einstellungen → Sicherheitsschlüssel).
+- **Abgeben in zwei Schritten:** Hochladen speichert einen Entwurf; die endgültige Abgabe verlangt im Backend `confirmed: true` und im Frontend einen Dialog mit Häkchen (plus Eigenständigkeitserklärung, falls die Aufgabe sie fordert).
+- **Cache:** Aufgabenliste inkl. Abgabestand höchstens alle 15 Minuten (nur Aufgaben mit Frist in −45 … +120 Tagen); nach eigenem Upload oder Abgabe sofort neu.
+- **Kalender:** Fristen erscheinen als Quelle `MOODLE`; bereits abgegebene sind als `done` markiert und erinnern nicht mehr.
 
 ## Sicherheit
 

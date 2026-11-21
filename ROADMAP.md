@@ -67,12 +67,13 @@ Legende: ⬜ offen · 🟨 in Arbeit · ✅ fertig
 - [x] Eigene Markierung „Abgegeben“, bis Untis die Entschuldigung verbucht (rückgängig machbar)
 - [x] Übersicht des Schuljahres nach Monaten und druckbare Vorlage für die schriftliche Entschuldigung
 
-## Stufe 6 – Moodle-Anbindung ⬜
+## Stufe 6 – Moodle-Anbindung ✅
 
-- [ ] Verbindung über Moodle Web Services (Token)
-- [ ] Deadlines (Aufgaben) anzeigen, im Kalender und auf „Heute“
-- [ ] Dateien direkt abgeben – mit Bestätigungsdialog vor der endgültigen Abgabe
-- [ ] Mock-Modus für Moodle
+- [x] Verbindung über die Moodle-Web-Services (wie die Moodle-App): Benutzername/Passwort oder Sicherheitsschlüssel (für Microsoft-Login)
+- [x] Aufgaben aller Kurse mit Frist und eigenem Stand: offen, Entwurf, überfällig, abgegeben, bewertet
+- [x] Fristen im Kalender und unter „Demnächst“ auf der Startseite
+- [x] Dateien direkt hochladen (Entwurf) und endgültig abgeben – nur nach Bestätigungsdialog, inkl. Eigenständigkeitserklärung, falls Moodle sie verlangt
+- [x] Mock-Modus mit Demo-Kursen der 4BHITM (`MOODLE_MODE=mock`)
 
 ## Stufe 7 – Benachrichtigungen & PWA ⬜
 
@@ -106,4 +107,4 @@ Legende: ⬜ offen · 🟨 in Arbeit · ✅ fertig
 | Untis-Rechte | Schülerkonten dürfen `getTeachers` / `getRooms` oft nicht aufrufen (Fehler `-8509`). | Fehler abfangen, Lehrkräfte/Räume aus den Elementen des Stundenplans ableiten. |
 | Microsoft-Login | Kein Passwort vorhanden. | Login per Untis-Secret (in der Untis-App unter Profil → Freigaben → „Anzeigen“ erhältlich), daraus OTP. Mit WireMock getestet, noch nicht gegen echtes Untis. |
 | Abwesenheiten | Nicht Teil der öffentlichen JSON-RPC-API. | `/WebUntis/api/classreg/absences/students` mit derselben Sitzung; mit WireMock getestet, noch nicht gegen echtes Untis. Mock-Modus als Fallback. |
-| Moodle | Schule muss Web Services aktiviert haben. | Mock-Modus, klare Fehlermeldung. |
+| Moodle | Schule muss den Web-Service für die Moodle-App aktiviert haben; bei Microsoft-Login kein Passwort. | Anmeldung per Sicherheitsschlüssel, Mock-Modus, klare Fehlermeldung. Mit WireMock getestet, noch nicht gegen echtes Moodle. |
