@@ -335,6 +335,7 @@ export interface ChatMessage {
   createdAt: string;
   deleted: boolean;
   attachments: Attachment[];
+  poll: Poll | null;
 }
 
 export interface ReadState {
@@ -372,7 +373,8 @@ export type ChatEvent =
   | { type: 'message-deleted'; chatId: number; messageId: number }
   | { type: 'read'; chatId: number; userId: number; lastReadId: number }
   | { type: 'typing'; chatId: number; userId: number; name: string }
-  | { type: 'chat'; chatId: number };
+  | { type: 'chat'; chatId: number }
+  | { type: 'poll'; chatId: number; messageId: number; poll: Poll };
 
 // ── Kalender (Stufe 4) ──────────────────────────────────────
 
@@ -521,4 +523,160 @@ export interface MoodleAssignmentDetail {
   canSubmit: boolean;
   requiresStatement: boolean;
   statement: string | null;
+}
+
+// ── Noten (Stufe 8) ─────────────────────────────────────────
+
+export type GradeKind = 'SCHULARBEIT' | 'TEST' | 'ABGABE' | 'MITARBEIT' | 'HAUSUEBUNG' | 'SONSTIGES';
+
+export interface GradebookSummary {
+  id: number;
+  classroomId: number;
+  className: string;
+  subjectCode: string;
+  title: string;
+  students: number;
+  columns: number;
+}
+
+export interface GradeCategory {
+  id: number;
+  name: string;
+  weight: number;
+  position: number;
+}
+
+export interface GradeColumn {
+  id: number;
+  categoryId: number;
+  name: string;
+  kind: GradeKind;
+  scale: 'GRADE' | 'POINTS';
+  maxPoints: number | null;
+  weight: number;
+  date: string | null;
+  calendarEventId: number | null;
+  visibleToStudents: boolean;
+  position: number;
+  average: number | null;
+}
+
+export interface GradeEntry {
+  grade: number | null;
+  points: number | null;
+  absent: boolean;
+  comment: string | null;
+  effective: number | null;
+}
+
+export interface GradeStudentRow {
+  id: number;
+  name: string;
+  entries: Record<string, GradeEntry>;
+  categoryAverages: Record<string, number>;
+  average: number | null;
+  suggestion: number | null;
+  finalGrade: number | null;
+  finalComment: string | null;
+}
+
+export interface Gradebook {
+  id: number;
+  classroomId: number;
+  className: string;
+  subjectCode: string;
+  title: string;
+  gradeKey: string;
+  showAverage: boolean;
+  categories: GradeCategory[];
+  columns: GradeColumn[];
+  students: GradeStudentRow[];
+}
+
+export interface GradeColumnInput {
+  categoryId: number | null;
+  name: string;
+  kind: GradeKind;
+  scale: 'GRADE' | 'POINTS';
+  maxPoints: number | null;
+  weight: number;
+  date: string | null;
+  calendarEventId: number | null;
+  visibleToStudents: boolean;
+}
+
+export interface GradeEntryInput {
+  columnId: number;
+  studentId: number;
+  grade: number | null;
+  points: number | null;
+  absent: boolean;
+  comment: string | null;
+}
+
+export interface MyGradebook {
+  id: number;
+  subjectCode: string;
+  title: string;
+  teacher: string;
+  gradeKey: string;
+  categories: GradeCategory[];
+  columns: {
+    id: number;
+    categoryId: number;
+    name: string;
+    kind: GradeKind;
+    scale: 'GRADE' | 'POINTS';
+    maxPoints: number | null;
+    weight: number;
+    date: string | null;
+    entry: GradeEntry | null;
+  }[];
+  average: number | null;
+  suggestion: number | null;
+  showAverage: boolean;
+}
+
+// ── Extras (Stufe 8) ────────────────────────────────────────
+
+export interface AbsenceStats {
+  semester: string;
+  from: string;
+  to: string;
+  subjects: { subjectCode: string; subjectName: string; held: number; missed: number; missedExcused: number; percent: number; level: 'GREEN' | 'YELLOW' | 'RED' }[];
+  held: number;
+  missed: number;
+  percent: number;
+  level: 'GREEN' | 'YELLOW' | 'RED';
+  yellow: number;
+  red: number;
+  limit: number;
+}
+
+export interface HomeworkItem {
+  id: number;
+  title: string;
+  subjectCode: string | null;
+  dueDate: string | null;
+  notes: string | null;
+  done: boolean;
+  doneAt: string | null;
+  createdAt: string;
+}
+
+export interface FreeRooms {
+  date: string;
+  timegrid: MetaUnit[];
+  rooms: { code: string; name: string; busyUnits: string[]; freeUnits: string[] }[];
+}
+
+export interface Poll {
+  question: string;
+  multiple: boolean;
+  anonymous: boolean;
+  closed: boolean;
+  options: { id: number; text: string; votes: number; voters: string[] }[];
+  totalVoters: number;
+  myVotes: number[];
+  canClose: boolean;
 }

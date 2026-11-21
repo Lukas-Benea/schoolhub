@@ -301,3 +301,37 @@ label.row {
 .install {
   justify-self: start;
 }
+
+.ical-link {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    padding: 0 0.625rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font-family: ui-monospace, monospace;
+    font-size: var(--t-xs);
+  }
+}
+
+.small-actions {
+  margin-top: 0.5rem;
+  font-size: var(--t-xs);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

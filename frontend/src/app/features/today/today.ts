@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { FeedItem, Lesson, TodayResponse, UpcomingEvent } from '../../core/api.types';
+import { FeedItem, HomeworkItem, Lesson, TodayResponse, UpcomingEvent } from '../../core/api.types';
 import { KIND_STYLE, untilText } from '../../shared/event-kinds';
 import { AbsenceStore } from '../../core/absence-store.service';
 import { AuthService } from '../../core/auth.service';
@@ -35,6 +35,9 @@ export class TodayPage {
   protected readonly data = signal<TodayResponse | null>(null);
   protected readonly feed = signal<FeedItem[]>([]);
   protected readonly upcoming = signal<UpcomingEvent[]>([]);
+  /** Offene Hausübungen bis morgen (und überfällige). */
+  protected readonly homework = signal<HomeworkItem[]>([]);
+  protected readonly todayIso = todayIso();
   protected readonly kinds = KIND_STYLE;
   protected readonly until = untilText;
   /** Termine, an die heute erinnert wird (laut eigenen Erinnerungs-Einstellungen). */
@@ -162,6 +165,13 @@ export class TodayPage {
     this.absenceStore.refresh();
     this.api.upcomingEvents(14).subscribe({ next: (u) => this.upcoming.set(u), error: () => this.upcoming.set([]) });
     this.api.classroomFeed(4).subscribe({ next: (f) => this.feed.set(f), error: () => this.feed.set([]) });
+    if (this.auth.user()?.role === 'SCHUELER') {
+      const tomorrow = addDays(todayIso(), 1);
+      this.api.homework().subscribe({
+        next: (h) => this.homework.set(h.filter((x) => !x.done && x.dueDate && x.dueDate <= tomorrow)),
+        error: () => this.homework.set([]),
+      });
+    }
     this.api.today().subscribe({
       next: (d) => {
         this.data.set(d);
@@ -174,5 +184,10 @@ export class TodayPage {
   private currentMinutes(): number {
     const n = new Date();
     return n.getHours() * 60 + n.getMinutes();
+  }
+
+  protected doneHomework(h: HomeworkItem): void {
+    this.homework.update((l) => l.filter((x) => x.id !== h.id));
+    this.api.updateHomework(h.id, { done: true }).subscribe({ error: () => this.homework.update((l) => [h, ...l]) });
   }
 }

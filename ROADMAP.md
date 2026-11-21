@@ -86,14 +86,22 @@ Legende: ⬜ offen · 🟨 in Arbeit · ✅ fertig
 - [x] Chat-Nachrichten als Push, wenn die App nicht offen ist
 - [x] Einstellungen pro Kategorie und Gerät, Testnachricht; beim Abmelden werden Push-Abo und Offline-Daten des Geräts gelöscht
 
-## Stufe 8 – Extras ⬜
+## Stufe 8 – Notenbuch & Extras ✅
 
-- [ ] Notenrechner („Was brauche ich bei der SA für eine 2?“)
-- [ ] Fehlstunden-Ampel (Grenzwerte einstellbar)
-- [ ] Hausübungs-Tracker
-- [ ] Freie Räume finden (aus Untis-Raumbelegung)
-- [ ] Umfragen im Chat
-- [ ] iCal-Export (Stundenplan + Prüfungen, persönlicher Abo-Link)
+- [x] Notenbuch für Lehrkräfte pro Klasse und Fach, ersetzt die Excel-Liste
+  - Bereiche mit Gewichtung (Start: Schularbeiten 50 %, Tests und Abgaben 30 %, Mitarbeit 20 %), frei änderbar und erweiterbar
+  - Leistungen als Note (1–5, auch 2,5) oder Punkte mit Notenschlüssel; einzeln gewichtbar (z. B. zählt doppelt)
+  - Leistungen direkt aus dem Klassenkalender übernehmen (Schularbeit, Test, Abgabe)
+  - Tabelle wie ein Notenheft: Tastatur (Enter, Pfeile), speichert sofort, `f` = gefehlt (zählt nicht)
+  - Schnitt je Bereich, Gesamtschnitt, Notenvorschlag (x,5 zugunsten), eigene Note pro Schüler:in, Klassenschnitt
+  - Freigabe pro Leistung: Schüler:innen sehen nur ihre eigenen freigegebenen Noten, Schnitt nur wenn erlaubt
+  - Export als CSV für Excel (Semikolon, Dezimalkomma, Schutz vor Formel-Injektion)
+- [x] „Meine Noten“ mit Notenrechner („Was brauche ich bei der SA für eine 2?“) und „Was wäre, wenn“
+- [x] Fehlstunden-Ampel pro Fach und Semester (gelb ab 15 %, rot ab 25 %, Grenze 30 %)
+- [x] Hausübungs-Tracker mit Erinnerung am Vorabend per Push und Abschnitt auf „Heute“
+- [x] Freie Räume finden (aus der Untis-Raumbelegung, pro Stunde filterbar)
+- [x] Umfragen im Chat (eine oder mehrere Antworten, anonym möglich, live, beendbar)
+- [x] iCal-Abo-Link (Stundenplan der nächsten Wochen und Termine), neu erzeugbar und löschbar
 
 ## Stufe 9 – Feinschliff & Veröffentlichung ⬜
 

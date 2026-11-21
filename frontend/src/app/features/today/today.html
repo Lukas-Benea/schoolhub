@@ -155,6 +155,19 @@
           }
         </section>
 
+        @if (homework().length) {
+          <section class="upcoming homework">
+            <h2>Hausübungen <a routerLink="/hausuebungen">Alle</a></h2>
+            @for (h of homework().slice(0, 5); track h.id) {
+              <div class="hw-row" [class.late]="h.dueDate && h.dueDate < todayIso">
+                <button type="button" class="hw-check" (click)="doneHomework(h)" [attr.aria-label]="'Erledigt: ' + h.title"></button>
+                <span class="what"><strong>{{ h.title }}</strong>
+                  <small>@if (h.subjectCode) {{{ h.subjectCode }}, }{{ h.dueDate ? (h.dueDate === todayIso ? 'heute' : fmt.weekday(h.dueDate)) : 'ohne Termin' }}</small></span>
+              </div>
+            }
+          </section>
+        }
+
         @if (feed().length) {
           <section class="feed">
             <h2>Neu in deinen Klassen</h2>

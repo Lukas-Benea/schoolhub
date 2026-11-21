@@ -69,6 +69,13 @@ export class CommandPalette {
         : []),
       { id: 'p-klassen', group: 'Seiten', icon: 'users', title: 'Klassen', detail: 'Ankündigungen, Dateien, Mitglieder', run: go('/klassen') },
       ...(this.auth.isAdmin() ? [] : [{ id: 'p-chats', group: 'Seiten', icon: 'message', title: 'Chats', detail: 'Klassenchat und Einzelchats', run: go('/chats') }]),
+      ...(this.auth.isAdmin() ? [] : [
+        { id: 'p-noten', group: 'Seiten', icon: 'star', title: this.auth.user()?.role === 'SCHUELER' ? 'Meine Noten' : 'Notenbuch', detail: 'Noten, Schnitt und Notenrechner', run: go('/noten') },
+        { id: 'p-raeume', group: 'Seiten', icon: 'pin', title: 'Freie Räume', detail: 'Welcher Raum ist gerade frei?', run: go('/raeume') },
+      ]),
+      ...(this.auth.user()?.role === 'SCHUELER'
+        ? [{ id: 'p-hue', group: 'Seiten', icon: 'note', title: 'Hausübungen', detail: 'Notieren und abhaken', run: go('/hausuebungen') }]
+        : []),
       { id: 'p-settings', group: 'Seiten', icon: 'settings', title: 'Einstellungen', detail: 'Darstellung, Fachfarben, Konto', run: go('/einstellungen') },
       {
         id: 'a-theme', group: 'Aktionen', icon: this.theme.isDark() ? 'sun' : 'moon',

@@ -5,7 +5,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { Attachment, ChatMessage, ChatSummary, ReadState } from '../../core/api.types';
+import { Attachment, ChatMessage, ChatSummary, Poll, ReadState } from '../../core/api.types';
 import { AuthService } from '../../core/auth.service';
 import { ChatStore } from '../../core/chat-store.service';
 import { fileSize, fmt, isoDate, todayIso, addDays } from '../../core/dates';
@@ -61,6 +61,9 @@ export class Conversation {
   protected draft = '';
   protected readonly files = signal<File[]>([]);
   protected readonly sending = signal<number | null>(null);
+  protected readonly pollDialog = signal(false);
+  protected pollForm = { question: '', options: ['', ''], multiple: false, anonymous: false };
+  protected readonly votingOn = signal<number | null>(null);
   private lastTypingSent = 0;
 
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
@@ -148,6 +151,12 @@ export class Conversation {
             const old = r.find((x) => x.userId === e.userId);
             return [...rest, { userId: e.userId, name: old?.name ?? '', lastReadId: e.lastReadId }];
           });
+          break;
+        case 'poll':
+          // Das Ereignis ist für alle gleich: eigene Stimmen und "beenden"-Recht bleiben von hier.
+          this.messages.update((l) => l.map((m) => (m.id === e.messageId && m.poll
+            ? { ...m, poll: { ...e.poll, myVotes: m.poll.myVotes, canClose: m.poll.canClose && !e.poll.closed } }
+            : m)));
           break;
         case 'typing':
           this.typing.update((t) => ({ ...t, [e.userId]: { name: e.name, until: Date.now() + 4000 } }));
@@ -367,5 +376,78 @@ export class Conversation {
       const el = this.scroller()?.nativeElement;
       if (el) el.scrollTop = el.scrollHeight;
     });
+  }
+
+  // ── Umfragen ──────────────────────────────────────────────
+
+  protected openPoll(): void {
+    this.pollForm = { question: this.draft.trim(), options: ['', ''], multiple: false, anonymous: false };
+    this.pollDialog.set(true);
+  }
+
+  protected addOption(): void {
+    if (this.pollForm.options.length < 8) this.pollForm.options = [...this.pollForm.options, ''];
+  }
+
+  protected removeOption(i: number): void {
+    this.pollForm.options = this.pollForm.options.filter((_, j) => j !== i);
+  }
+
+  protected trackIndex(i: number): number {
+    return i;
+  }
+
+  protected pollValid(): boolean {
+    return !!this.pollForm.question.trim() && this.pollForm.options.filter((o) => o.trim()).length >= 2;
+  }
+
+  protected createPoll(): void {
+    if (!this.pollValid()) return;
+    const f = this.pollForm;
+    this.api.createPoll(this.chatId(), {
+      question: f.question.trim(), options: f.options.map((o) => o.trim()).filter(Boolean), multiple: f.multiple, anonymous: f.anonymous,
+    }).subscribe({
+      next: (m) => {
+        this.pollDialog.set(false);
+        if (this.draft.trim() === f.question.trim()) this.draft = '';
+        // Kann per WebSocket schon da sein: dann durch die persönliche Version ersetzen
+        this.messages.update((l) => (l.some((x) => x.id === m.id) ? l.map((x) => (x.id === m.id ? m : x)) : [...l, m]));
+        this.scrollToBottom();
+      },
+      error: (e) => this.error.set(errorMessage(e)),
+    });
+  }
+
+  protected vote(m: ChatMessage, optionId: number): void {
+    const p = m.poll;
+    if (!p || p.closed || this.votingOn() === m.id) return;
+    const chosen = p.myVotes.includes(optionId)
+      ? p.myVotes.filter((v) => v !== optionId)
+      : p.multiple ? [...p.myVotes, optionId] : [optionId];
+    this.votingOn.set(m.id);
+    this.api.votePoll(m.id, chosen).subscribe({
+      next: (poll) => {
+        this.votingOn.set(null);
+        this.setPoll(m.id, poll);
+      },
+      error: (e) => {
+        this.votingOn.set(null);
+        this.error.set(errorMessage(e));
+      },
+    });
+  }
+
+  protected async closePoll(m: ChatMessage): Promise<void> {
+    const ok = await this.confirm.ask({ title: 'Umfrage beenden?', message: 'Danach kann niemand mehr abstimmen.', confirmLabel: 'Beenden' });
+    if (!ok) return;
+    this.api.closePoll(m.id).subscribe({ next: (poll) => this.setPoll(m.id, poll), error: (e) => this.error.set(errorMessage(e)) });
+  }
+
+  private setPoll(messageId: number, poll: Poll): void {
+    this.messages.update((l) => l.map((x) => (x.id === messageId ? { ...x, poll } : x)));
+  }
+
+  protected pct(p: Poll, votes: number): number {
+    return p.totalVoters ? Math.round((votes / p.totalVoters) * 100) : 0;
   }
 }

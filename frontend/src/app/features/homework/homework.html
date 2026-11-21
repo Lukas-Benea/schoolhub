@@ -1,0 +1,89 @@
+<header class="head">
+  <h1>Hausübungen</h1>
+  <p>Deine eigene Liste. Am Vorabend erinnert dich SchoolHub, wenn Push eingeschaltet ist.</p>
+</header>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }} <button type="button" class="btn small" (click)="error.set(null)">OK</button></p>
+}
+
+<form class="add" (ngSubmit)="add()">
+  <input class="title" name="title" [(ngModel)]="form.title" placeholder="Was ist zu tun? z. B. AM Buch S. 84, Nr. 3–7" maxlength="200"
+    aria-label="Hausübung" required />
+  <input class="subject" name="subject" [(ngModel)]="form.subjectCode" list="hw-subjects" placeholder="Fach" maxlength="20" aria-label="Fach" />
+  <datalist id="hw-subjects">
+    @for (s of subjects(); track s) { <option [value]="s"></option> }
+  </datalist>
+  <input class="date" name="due" type="date" [(ngModel)]="form.dueDate" aria-label="Fällig am" />
+  <button type="submit" class="btn primary" [disabled]="!form.title.trim()"><sh-icon name="plus" [size]="16" /> Notieren</button>
+</form>
+
+@if (items(); as list) {
+  @for (g of groups(); track g.key) {
+    <section class="group" [class]="g.key">
+      <h2>{{ g.label }} <small>{{ g.items.length }}</small></h2>
+      <ul>
+        @for (h of g.items; track h.id) {
+          <ng-container *ngTemplateOutlet="row; context: { $implicit: h }" />
+        }
+      </ul>
+    </section>
+  } @empty {
+    @if (!done().length) {
+      <section class="empty">
+        <sh-icon name="check" [size]="32" />
+        <p>Nichts offen. Neue Hausübungen notierst du oben.</p>
+      </section>
+    } @else {
+      <p class="all-done"><sh-icon name="check" [size]="20" /> Alles erledigt.</p>
+    }
+  }
+
+  <button type="button" class="btn ghost small toggle-done" (click)="toggleShowDone()">
+    {{ showDone() ? 'Erledigte ausblenden' : 'Erledigte der letzten Wochen zeigen' }}
+  </button>
+  @if (showDone() && done().length) {
+    <section class="group done-list">
+      <h2>Erledigt</h2>
+      <ul>
+        @for (h of done(); track h.id) {
+          <ng-container *ngTemplateOutlet="row; context: { $implicit: h }" />
+        }
+      </ul>
+    </section>
+  }
+} @else if (!error()) {
+  <div class="skeleton" style="height: 200px"></div>
+}
+
+<ng-template #row let-h>
+  <li [class.done]="h.done">
+    @if (editing() === h.id) {
+      <form class="edit" (ngSubmit)="saveEdit(h)">
+        <input name="title" [(ngModel)]="edit.title" maxlength="200" aria-label="Hausübung" required />
+        <div class="edit-row">
+          <input name="subject" [(ngModel)]="edit.subjectCode" list="hw-subjects" placeholder="Fach" maxlength="20" aria-label="Fach" />
+          <input name="due" type="date" [(ngModel)]="edit.dueDate" aria-label="Fällig am" />
+        </div>
+        <textarea name="notes" [(ngModel)]="edit.notes" rows="2" placeholder="Notizen" maxlength="2000" aria-label="Notizen"></textarea>
+        <div class="edit-row end">
+          <button type="button" class="btn ghost small" (click)="remove(h)"><sh-icon name="trash" [size]="14" /> Löschen</button>
+          <span class="spacer"></span>
+          <button type="button" class="btn small" (click)="editing.set(null)">Abbrechen</button>
+          <button type="submit" class="btn primary small">Speichern</button>
+        </div>
+      </form>
+    } @else {
+      <button type="button" class="check" (click)="toggle(h)" [attr.aria-pressed]="h.done"
+        [attr.aria-label]="(h.done ? 'Wieder offen: ' : 'Erledigt: ') + h.title">
+        @if (h.done) { <sh-icon name="check" [size]="14" /> }
+      </button>
+      <button type="button" class="text" (click)="startEdit(h)">
+        <strong>{{ h.title }}</strong>
+        @if (h.notes) { <small class="notes">{{ h.notes }}</small> }
+      </button>
+      @if (h.subjectCode) { <span class="subj">{{ h.subjectCode }}</span> }
+      @if (h.dueDate) { <span class="due">{{ due(h) }}</span> }
+    }
+  </li>
+</ng-template>

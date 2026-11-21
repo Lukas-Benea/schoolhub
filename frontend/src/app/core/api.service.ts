@@ -2,7 +2,8 @@ import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  Absence, AbsenceResponse, MoodleAssignmentDetail, MoodleAssignmentList, MoodleStatus, AdminStatus, AnnouncementPage, AuthConfig, CalendarEvent, CalendarOptions, CalendarResponse, EventInput, UpcomingEvent, ChatMessage, ChatSearchHit, ChatSummary, Contact, MessagePage, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
+  Absence, AbsenceResponse, AbsenceStats, FreeRooms, Gradebook, GradebookSummary, GradeColumnInput, GradeEntryInput,
+  HomeworkItem, MyGradebook, Poll, MoodleAssignmentDetail, MoodleAssignmentList, MoodleStatus, AdminStatus, AnnouncementPage, AuthConfig, CalendarEvent, CalendarOptions, CalendarResponse, EventInput, UpcomingEvent, ChatMessage, ChatSearchHit, ChatSummary, Contact, MessagePage, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
   FolderEntry, Member, LoginResponse, LoginType, RefreshResponse, SearchHit, Settings,
   TimetableMeta, TimetableResponse, TodayResponse, User,
 } from './api.types';
@@ -315,5 +316,121 @@ export class Api {
 
   pushTest() {
     return this.http.post<{ sent: number; failed: number; removed: number }>('/api/push/test', {});
+  }
+
+  // ── Noten ─────────────────────────────────────────────────
+
+  gradebooks() {
+    return this.http.get<GradebookSummary[]>('/api/gradebooks');
+  }
+
+  gradebookOptions() {
+    return this.http.get<{ classrooms: { id: number; name: string }[]; subjects: { id: null; name: string }[]; subjectCodes: string[] }>('/api/gradebooks/options');
+  }
+
+  createGradebook(classroomId: number, subjectCode: string, title?: string) {
+    return this.http.post<Gradebook>('/api/gradebooks', { classroomId, subjectCode, title });
+  }
+
+  gradebook(id: number) {
+    return this.http.get<Gradebook>(`/api/gradebooks/${id}`);
+  }
+
+  updateGradebook(id: number, body: { title?: string; gradeKey?: string; showAverage?: boolean }) {
+    return this.http.put<Gradebook>(`/api/gradebooks/${id}`, body);
+  }
+
+  deleteGradebook(id: number) {
+    return this.http.delete<void>(`/api/gradebooks/${id}`);
+  }
+
+  saveGradeCategory(id: number, categoryId: number | null, body: { name: string; weight: number }) {
+    return categoryId
+      ? this.http.put<Gradebook>(`/api/gradebooks/${id}/categories/${categoryId}`, body)
+      : this.http.post<Gradebook>(`/api/gradebooks/${id}/categories`, body);
+  }
+
+  deleteGradeCategory(id: number, categoryId: number) {
+    return this.http.delete<Gradebook>(`/api/gradebooks/${id}/categories/${categoryId}`);
+  }
+
+  saveGradeColumn(id: number, columnId: number | null, body: GradeColumnInput) {
+    return columnId
+      ? this.http.put<Gradebook>(`/api/gradebooks/${id}/columns/${columnId}`, body)
+      : this.http.post<Gradebook>(`/api/gradebooks/${id}/columns`, body);
+  }
+
+  deleteGradeColumn(id: number, columnId: number) {
+    return this.http.delete<Gradebook>(`/api/gradebooks/${id}/columns/${columnId}`);
+  }
+
+  saveGradeEntries(id: number, entries: GradeEntryInput[]) {
+    return this.http.put<Gradebook>(`/api/gradebooks/${id}/entries`, entries);
+  }
+
+  saveFinalGrade(id: number, studentId: number, grade: number | null, comment: string | null) {
+    return this.http.put<Gradebook>(`/api/gradebooks/${id}/final/${studentId}`, { grade, comment });
+  }
+
+  gradebookEvents(id: number) {
+    return this.http.get<{ id: number; title: string; kind: string; date: string; subjectCode: string | null }[]>(`/api/gradebooks/${id}/events`);
+  }
+
+  gradebookCsv(id: number) {
+    return this.http.get(`/api/gradebooks/${id}/export.csv`, { responseType: 'blob' });
+  }
+
+  myGrades() {
+    return this.http.get<MyGradebook[]>('/api/grades/me');
+  }
+
+  // ── Extras ────────────────────────────────────────────────
+
+  absenceStats() {
+    return this.http.get<AbsenceStats>('/api/absences/stats');
+  }
+
+  homework(all = false) {
+    return this.http.get<HomeworkItem[]>('/api/homework', { params: all ? { all: 'true' } : {} });
+  }
+
+  createHomework(body: { title: string; subjectCode: string | null; dueDate: string | null; notes: string | null }) {
+    return this.http.post<HomeworkItem>('/api/homework', body);
+  }
+
+  updateHomework(id: number, body: Partial<{ title: string; subjectCode: string | null; dueDate: string | null; notes: string | null; done: boolean }>) {
+    return this.http.put<HomeworkItem>(`/api/homework/${id}`, body);
+  }
+
+  deleteHomework(id: number) {
+    return this.http.delete<void>(`/api/homework/${id}`);
+  }
+
+  freeRooms(date: string) {
+    return this.http.get<FreeRooms>('/api/rooms/free', { params: { date } });
+  }
+
+  createPoll(chatId: number, body: { question: string; options: string[]; multiple: boolean; anonymous: boolean }) {
+    return this.http.post<ChatMessage>(`/api/chats/${chatId}/polls`, body);
+  }
+
+  votePoll(messageId: number, optionIds: number[]) {
+    return this.http.post<Poll>(`/api/polls/${messageId}/vote`, { optionIds });
+  }
+
+  closePoll(messageId: number) {
+    return this.http.post<Poll>(`/api/polls/${messageId}/close`, {});
+  }
+
+  icalLink() {
+    return this.http.get<{ link?: { url: string; webcal: string } }>('/api/ical');
+  }
+
+  createIcalLink() {
+    return this.http.post<{ link: { url: string; webcal: string } }>('/api/ical', {});
+  }
+
+  deleteIcalLink() {
+    return this.http.delete<void>('/api/ical');
   }
 }

@@ -40,6 +40,26 @@ export const routes: Routes = [
         loadComponent: () => import('./features/absences/absences').then((m) => m.AbsencesPage),
       },
       {
+        path: 'noten',
+        title: 'Noten – SchoolHub',
+        loadComponent: () => import('./features/grades/grades').then((m) => m.GradesPage),
+      },
+      {
+        path: 'noten/:id',
+        title: 'Notenbuch – SchoolHub',
+        loadComponent: () => import('./features/grades/gradebook').then((m) => m.GradebookPage),
+      },
+      {
+        path: 'hausuebungen',
+        title: 'Hausübungen – SchoolHub',
+        loadComponent: () => import('./features/homework/homework').then((m) => m.HomeworkPage),
+      },
+      {
+        path: 'raeume',
+        title: 'Freie Räume – SchoolHub',
+        loadComponent: () => import('./features/rooms/rooms').then((m) => m.RoomsPage),
+      },
+      {
         path: 'mehr',
         title: 'Mehr – SchoolHub',
         loadComponent: () => import('./features/more/more').then((m) => m.MorePage),

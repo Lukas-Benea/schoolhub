@@ -72,7 +72,34 @@
               </button>
             }
           }
-          @if (r.m.body) {
+          @if (r.m.poll; as p) {
+            <section class="poll" [class.closed]="p.closed" [attr.aria-label]="'Umfrage: ' + p.question">
+              <header>
+                <sh-icon name="list" [size]="16" />
+                <span>Umfrage{{ p.multiple ? ', mehrere Antworten' : '' }}{{ p.anonymous ? ', anonym' : '' }}{{ p.closed ? ', beendet' : '' }}</span>
+              </header>
+              <strong class="question">{{ p.question }}</strong>
+              <ul>
+                @for (o of p.options; track o.id) {
+                  @let picked = p.myVotes.includes(o.id);
+                  <li>
+                    <button type="button" class="option" [class.picked]="picked" (click)="vote(r.m, o.id)" [disabled]="p.closed || votingOn() === r.m.id"
+                      [attr.aria-pressed]="picked" [title]="o.voters.length ? o.voters.join(', ') : ''">
+                      <span class="fill" [style.width.%]="pct(p, o.votes)"></span>
+                      <span class="mark" aria-hidden="true">@if (picked) { <sh-icon name="check" [size]="12" /> }</span>
+                      <span class="label">{{ o.text }}</span>
+                      <span class="votes">{{ o.votes }}</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+              <footer>
+                <span>{{ p.totalVoters }} {{ p.totalVoters === 1 ? 'Stimme' : 'Stimmen' }}</span>
+                @if (p.canClose) { <button type="button" class="link" (click)="closePoll(r.m)">Beenden</button> }
+                <time [attr.datetime]="r.m.createdAt">{{ time(r.m.createdAt) }}</time>
+              </footer>
+            </section>
+          } @else if (r.m.body) {
             <div class="bubble">
               <span class="text">@for (p of linkify(r.m.body); track $index) {@if (p.href) {<a [href]="p.href" target="_blank" rel="noopener noreferrer">{{ p.text }}</a>} @else {<span>{{ p.text }}</span>}}</span>
               <time [attr.datetime]="r.m.createdAt">{{ time(r.m.createdAt) }}</time>
@@ -117,6 +144,9 @@
     <button type="button" class="btn ghost icon" (click)="pickFiles()" aria-label="Datei anhängen" title="Datei anhängen">
       <sh-icon name="paperclip" />
     </button>
+    <button type="button" class="btn ghost icon" (click)="openPoll()" aria-label="Umfrage starten" title="Umfrage starten">
+      <sh-icon name="list" />
+    </button>
     <label class="visually-hidden" for="chat-input">Nachricht</label>
     <textarea #composer id="chat-input" rows="1" [(ngModel)]="draft" (keydown)="onKeydown($event)" (input)="onInput()"
       placeholder="Nachricht schreiben" maxlength="4000"></textarea>
@@ -130,4 +160,35 @@
 
 @if (preview(); as p) {
   <sh-file-preview [file]="p" source="chat" (closed)="preview.set(null)" />
+}
+
+@if (pollDialog()) {
+  <div class="poll-backdrop" (click)="pollDialog.set(false)"></div>
+  <form class="poll-dialog" role="dialog" aria-modal="true" aria-label="Umfrage starten" (ngSubmit)="createPoll()">
+    <h2>Umfrage starten</h2>
+    <div class="field">
+      <label for="poll-q">Frage</label>
+      <input id="poll-q" name="q" [(ngModel)]="pollForm.question" maxlength="300" placeholder="z. B. Wann lernen wir für die SA?" required />
+    </div>
+    <fieldset>
+      <legend>Antworten</legend>
+      @for (o of pollForm.options; track trackIndex($index); let i = $index) {
+        <div class="opt">
+          <input [name]="'o' + i" [(ngModel)]="pollForm.options[i]" maxlength="120" [placeholder]="'Antwort ' + (i + 1)" [attr.aria-label]="'Antwort ' + (i + 1)" />
+          @if (pollForm.options.length > 2) {
+            <button type="button" class="btn ghost icon small" (click)="removeOption(i)" [attr.aria-label]="'Antwort ' + (i + 1) + ' entfernen'"><sh-icon name="close" [size]="14" /></button>
+          }
+        </div>
+      }
+      @if (pollForm.options.length < 8) {
+        <button type="button" class="btn ghost small" (click)="addOption()"><sh-icon name="plus" [size]="14" /> Antwort</button>
+      }
+    </fieldset>
+    <label class="check"><input type="checkbox" name="multi" [(ngModel)]="pollForm.multiple" /> Mehrere Antworten erlaubt</label>
+    <label class="check"><input type="checkbox" name="anon" [(ngModel)]="pollForm.anonymous" /> Anonym (Namen werden nicht angezeigt)</label>
+    <footer>
+      <button type="button" class="btn" (click)="pollDialog.set(false)">Abbrechen</button>
+      <button type="submit" class="btn primary" [disabled]="!pollValid()">Senden</button>
+    </footer>
+  </form>
 }

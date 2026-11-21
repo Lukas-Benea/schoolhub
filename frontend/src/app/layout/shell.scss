@@ -261,3 +261,14 @@ nav a,
     color: var(--accent);
   }
 }
+
+.nav-section {
+  display: block;
+  margin: 1rem 0 0.25rem;
+  padding: 0 0.75rem;
+  color: var(--ink-3);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}

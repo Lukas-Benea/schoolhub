@@ -1,0 +1,226 @@
+<a class="back" routerLink="/noten"><sh-icon name="left" [size]="18" /> Alle Notenbücher</a>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }} <button type="button" class="btn small" (click)="error.set(null)">OK</button></p>
+}
+
+@if (book(); as b) {
+  <header class="head">
+    <div>
+      <h1>{{ b.title }}</h1>
+      <p>{{ b.className }}, {{ b.students.length }} Schüler:innen
+        @if (saving()) { <span class="saving">wird gespeichert …</span> }
+      </p>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn primary" (click)="openColumn(null)"><sh-icon name="plus" [size]="16" /> Leistung</button>
+      <button type="button" class="btn" (click)="categoryDialog.set(true)">Bereiche und Gewichtung</button>
+      <button type="button" class="btn ghost" (click)="exportCsv()"><sh-icon name="download" [size]="16" /> Excel (CSV)</button>
+    </div>
+  </header>
+
+  <p class="hint">
+    Eingabe: Note (z. B. <kbd>2</kbd> oder <kbd>2,5</kbd>), bei Punkte-Leistungen die Punkte, <kbd>f</kbd> für „fehlt“ (zählt nicht).
+    <kbd>Enter</kbd> springt nach unten. Mit dem Auge gibst du eine Leistung für die Klasse frei.
+  </p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr class="groups">
+          <th class="name" rowspan="2">Name</th>
+          @for (g of groups(); track g.categoryId) {
+            @if (g.columns.length) {
+              <th [attr.colspan]="g.columns.length" class="group">{{ g.name }} <small>{{ g.weight }} %</small></th>
+            }
+          }
+          <th [attr.colspan]="groups().length" class="group sum">Schnitt je Bereich</th>
+          <th rowspan="2" class="total">Ø</th>
+          <th rowspan="2" class="total">Vorschlag</th>
+          <th rowspan="2" class="total">Note</th>
+        </tr>
+        <tr class="cols">
+          @for (c of orderedColumns(); track c.id) {
+            <th class="col">
+              <button type="button" class="col-head" (click)="openColumn(c)" [title]="'„' + c.name + '“ bearbeiten'">
+                <strong>{{ c.name }}</strong>
+                <small>
+                  {{ kindLabels[c.kind] }}@if (c.scale === 'POINTS') {, {{ c.maxPoints }} P.}@if (c.weight !== 1) {, ×{{ c.weight }}}
+                  @if (c.date) { <br />{{ fmt.dayMonthShort(c.date) }} }
+                </small>
+              </button>
+              <button type="button" class="eye" [class.on]="c.visibleToStudents" (click)="toggleVisible(c)"
+                [attr.aria-label]="c.visibleToStudents ? 'Für Schüler:innen sichtbar – ausblenden' : 'Für Schüler:innen freigeben'"
+                [title]="c.visibleToStudents ? 'Sichtbar für Schüler:innen' : 'Nur für dich'">
+                <sh-icon [name]="c.visibleToStudents ? 'eye' : 'lock'" [size]="14" />
+              </button>
+            </th>
+          }
+          @for (g of groups(); track g.categoryId) {
+            <th class="col sum"><small>{{ g.name }}</small></th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (s of b.students; track s.id; let r = $index) {
+          <tr>
+            <th class="name" scope="row">{{ s.name }}</th>
+            @for (c of orderedColumns(); track c.id; let ci = $index) {
+              <td class="cell" [class.absent]="s.entries[c.id]?.absent" [class.invalid]="invalid().has(key(s, c))">
+                <input [attr.data-cell]="r + ':' + ci" [value]="cellText(s, c)" (input)="onType(s, c, $any($event.target).value)"
+                  (blur)="commit(s, c)" (keydown)="onKey($event, r, ci)" (focus)="$any($event.target).select()"
+                  [attr.aria-label]="s.name + ', ' + c.name" [title]="cellTitle(s, c)" inputmode="decimal" autocomplete="off" />
+                @if (c.scale === 'POINTS' && s.entries[c.id]?.effective) {
+                  <span class="eff" [style.color]="gradeColor(s.entries[c.id].effective)">{{ s.entries[c.id].effective }}</span>
+                }
+              </td>
+            }
+            @for (g of groups(); track g.categoryId) {
+              <td class="avg" [style.color]="gradeColor(s.categoryAverages[g.categoryId])">{{ fmtGrade(s.categoryAverages[g.categoryId]) }}</td>
+            }
+            <td class="total avg strong" [style.color]="gradeColor(s.average)">{{ fmtGrade(s.average) }}</td>
+            <td class="total" [title]="s.suggestion ? gradeNames[s.suggestion] : ''">{{ s.suggestion ?? '–' }}</td>
+            <td class="total">
+              <select [value]="s.finalGrade ?? ''" (change)="setFinal(s, $any($event.target).value)" [attr.aria-label]="'Note für ' + s.name"
+                [class.set]="s.finalGrade !== null">
+                <option value="">{{ s.suggestion ? '(' + s.suggestion + ')' : '–' }}</option>
+                @for (n of [1, 2, 3, 4, 5]; track n) { <option [value]="n" [selected]="s.finalGrade === n">{{ n }}</option> }
+              </select>
+            </td>
+          </tr>
+        }
+      </tbody>
+      <tfoot>
+        <tr>
+          <th class="name">Klassenschnitt</th>
+          @for (c of orderedColumns(); track c.id) { <td class="avg" [style.color]="gradeColor(c.average)">{{ fmtGrade(c.average) }}</td> }
+          @for (g of groups(); track g.categoryId) { <td></td> }
+          <td colspan="3"></td>
+        </tr>
+      </tfoot>
+    </table>
+    @if (!b.columns.length) {
+      <p class="empty">Noch keine Leistungen. Lege mit „Leistung“ die erste an, zum Beispiel eine Schularbeit aus dem Kalender oder die Mitarbeit.</p>
+    }
+  </div>
+
+  <p class="legend">
+    Ø = gewichteter Schnitt der Bereiche{{ weightSum() !== 100 ? ' (Gewichte zusammen ' + weightSum() + ' %, wird anteilig gerechnet)' : '' }}.
+    Vorschlag rundet x,5 zugunsten. „Note“ legst du selbst fest, leer bedeutet: Vorschlag.
+  </p>
+
+  @if (columnDialog(); as dlg) {
+    <div class="backdrop" (click)="columnDialog.set(null)"></div>
+    <form class="dialog" role="dialog" aria-modal="true" aria-label="Leistung" (ngSubmit)="saveColumn()">
+      <h2>{{ dlg.column ? 'Leistung bearbeiten' : 'Leistung hinzufügen' }}</h2>
+      @if (!dlg.column && events().length) {
+        <div class="field">
+          <label for="c-ev">Aus dem Klassenkalender übernehmen</label>
+          <select id="c-ev" (change)="fromEvent($any($event.target).value)">
+            <option value="">Nein, frei anlegen</option>
+            @for (e of events(); track e.id) { <option [value]="e.id">{{ fmt.dayMonthShort(e.date) }}: {{ e.title }}</option> }
+          </select>
+        </div>
+      }
+      <div class="field">
+        <label for="c-name">Bezeichnung</label>
+        <input id="c-name" name="name" [(ngModel)]="colForm.name" required maxlength="120" placeholder="z. B. 2. Schularbeit, Mitarbeit November" />
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="c-cat">Bereich</label>
+          <select id="c-cat" name="cat" [(ngModel)]="colForm.categoryId">
+            @for (c of b.categories; track c.id) { <option [ngValue]="c.id">{{ c.name }} ({{ c.weight }} %)</option> }
+          </select>
+        </div>
+        <div class="field">
+          <label for="c-kind">Art</label>
+          <select id="c-kind" name="kind" [(ngModel)]="colForm.kind">
+            @for (k of kinds; track k) { <option [value]="k">{{ kindLabels[k] }}</option> }
+          </select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="c-scale">Bewertung</label>
+          <select id="c-scale" name="scale" [(ngModel)]="colForm.scale" [disabled]="!!dlg.column">
+            <option value="GRADE">Note 1–5</option>
+            <option value="POINTS">Punkte</option>
+          </select>
+        </div>
+        @if (colForm.scale === 'POINTS') {
+          <div class="field">
+            <label for="c-max">Erreichbare Punkte</label>
+            <input id="c-max" name="max" type="number" min="1" step="0.5" [(ngModel)]="colForm.maxPoints" required />
+          </div>
+        }
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="c-weight">Gewicht im Bereich</label>
+          <input id="c-weight" name="weight" type="number" min="0.1" max="10" step="0.5" [(ngModel)]="colForm.weight" />
+          <span class="hint">1 = normal, 2 = zählt doppelt</span>
+        </div>
+        <div class="field">
+          <label for="c-date">Datum</label>
+          <input id="c-date" name="date" type="date" [(ngModel)]="colForm.date" />
+        </div>
+      </div>
+      <label class="check">
+        <input type="checkbox" name="visible" [(ngModel)]="colForm.visibleToStudents" />
+        Für Schüler:innen sichtbar (sie sehen nur ihre eigene Note)
+      </label>
+      <footer>
+        @if (dlg.column) { <button type="button" class="btn ghost danger" (click)="deleteColumn()">Löschen</button> }
+        <span class="spacer"></span>
+        <button type="button" class="btn" (click)="columnDialog.set(null)">Abbrechen</button>
+        <button type="submit" class="btn primary" [disabled]="!colForm.name.trim()">Speichern</button>
+      </footer>
+    </form>
+  }
+
+  @if (categoryDialog()) {
+    <div class="backdrop" (click)="categoryDialog.set(false)"></div>
+    <section class="dialog" role="dialog" aria-modal="true" aria-label="Bereiche und Gewichtung">
+      <h2>Bereiche und Gewichtung</h2>
+      <p class="hint">Der Gesamtschnitt ist der gewichtete Schnitt der Bereiche. Bereiche ohne Noten zählen noch nicht.</p>
+      <ul class="cats">
+        @for (c of b.categories; track c.id) {
+          <li>
+            <input #n [value]="c.name" (change)="saveCategory(c.id, n.value, w.value)" aria-label="Name des Bereichs" />
+            <input #w type="number" min="0" max="100" [value]="c.weight" (change)="saveCategory(c.id, n.value, w.value)" aria-label="Gewicht in Prozent" />
+            <span>%</span>
+            <button type="button" class="btn ghost icon small" (click)="deleteCategory(c.id)" [attr.aria-label]="c.name + ' löschen'"><sh-icon name="trash" [size]="14" /></button>
+          </li>
+        }
+        <li class="add">
+          <input [(ngModel)]="newCategory.name" placeholder="Neuer Bereich, z. B. Projekt" aria-label="Neuer Bereich" />
+          <input type="number" min="0" max="100" [(ngModel)]="newCategory.weight" aria-label="Gewicht" />
+          <span>%</span>
+          <button type="button" class="btn small" (click)="addCategory()">Hinzufügen</button>
+        </li>
+      </ul>
+      <p class="sum" [class.warn]="weightSum() !== 100">Zusammen {{ weightSum() }} %</p>
+
+      <h3>Notenschlüssel für Punkte</h3>
+      <div class="key">
+        @for (g of [1, 2, 3, 4]; track g; let i = $index) {
+          <label>{{ g }} ab <input type="number" min="1" max="100" [(ngModel)]="keyParts[i]" (change)="saveKey()" /> %</label>
+        }
+        <span class="muted">darunter 5</span>
+      </div>
+
+      <label class="check">
+        <input type="checkbox" [checked]="b.showAverage" (change)="saveSettings({ showAverage: $any($event.target).checked })" />
+        Schüler:innen sehen ihren aktuellen Schnitt und Vorschlag
+      </label>
+      <footer>
+        <button type="button" class="btn ghost danger" (click)="deleteBook()">Notenbuch löschen</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" (click)="categoryDialog.set(false)">Fertig</button>
+      </footer>
+    </section>
+  }
+} @else if (!error()) {
+  <div class="skeleton" style="height: 320px"></div>
+}

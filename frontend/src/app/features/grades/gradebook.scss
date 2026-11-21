@@ -1,0 +1,406 @@
+:host {
+  display: block;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  color: var(--ink-2);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+
+  h1 {
+    font-size: var(--t-2xl);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+  }
+
+  p {
+    color: var(--ink-2);
+  }
+
+  .saving {
+    margin-left: 0.5rem;
+    color: var(--ink-3);
+    font-size: var(--t-sm);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hint {
+  margin-bottom: 1rem;
+  color: var(--ink-3);
+  font-size: var(--t-sm);
+}
+
+/* ── Tabelle: wie ein Notenheft, Namen und Kopf bleiben stehen ── */
+.table-wrap {
+  overflow: auto;
+  max-height: calc(100dvh - 15rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--t-sm);
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  padding: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+thead th {
+  position: sticky;
+  z-index: 2;
+  background: var(--surface-2);
+}
+
+thead tr.groups th {
+  top: 0;
+  padding: 0.375rem 0.5rem;
+  font-weight: 700;
+}
+
+thead tr.cols th {
+  top: 2.15rem;
+}
+
+.group small {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 11rem;
+  padding: 0 0.75rem;
+  background: var(--surface);
+  text-align: left;
+  font-weight: 600;
+}
+
+thead .name {
+  z-index: 3;
+  background: var(--surface-2);
+}
+
+.col {
+  position: relative;
+  min-width: 5.5rem;
+  max-width: 8rem;
+  vertical-align: top;
+}
+
+.col-head {
+  display: grid;
+  gap: 0.125rem;
+  width: 100%;
+  padding: 0.4rem 1.4rem 0.4rem 0.5rem;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  white-space: normal;
+
+  strong {
+    font-size: var(--t-xs);
+    line-height: 1.25;
+  }
+
+  small {
+    color: var(--ink-3);
+    font-size: 0.6875rem;
+    line-height: 1.3;
+  }
+
+  &:hover strong {
+    color: var(--accent);
+  }
+}
+
+.eye {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.2rem;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+
+  &.on {
+    color: var(--ok);
+  }
+}
+
+.cell {
+  position: relative;
+
+  input {
+    width: 100%;
+    min-width: 5.5rem;
+    height: 2.4rem;
+    padding: 0 0.5rem;
+    border: 0;
+    background: transparent;
+    text-align: center;
+    font-weight: 600;
+    font-size: var(--t-sm);
+
+    &:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+      background: var(--accent-soft);
+    }
+  }
+
+  &.absent input {
+    color: var(--ink-3);
+    font-style: italic;
+  }
+
+  &.invalid input {
+    outline: 2px solid var(--cancel);
+    outline-offset: -2px;
+    background: var(--cancel-soft);
+  }
+
+  .eff {
+    position: absolute;
+    right: 0.35rem;
+    bottom: 0.2rem;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    pointer-events: none;
+  }
+}
+
+.avg {
+  min-width: 4rem;
+  padding: 0 0.5rem;
+  font-weight: 700;
+}
+
+.sum {
+  background: color-mix(in srgb, var(--surface-2) 50%, transparent);
+}
+
+.total {
+  min-width: 4.5rem;
+  padding: 0 0.5rem;
+  background: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+  font-weight: 700;
+
+  select {
+    height: 2rem;
+    padding: 0 0.25rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--ink-3);
+    font-weight: 700;
+
+    &.set {
+      color: var(--ink);
+      border-color: var(--accent);
+    }
+  }
+}
+
+.strong {
+  font-size: var(--t-md);
+}
+
+tfoot th,
+tfoot td {
+  height: 2.2rem;
+  background: var(--surface-2);
+}
+
+.empty {
+  padding: 1.5rem;
+  color: var(--ink-2);
+}
+
+.legend {
+  margin-top: 0.75rem;
+  color: var(--ink-3);
+  font-size: var(--t-xs);
+}
+
+/* ── Dialoge ── */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(15, 17, 24, 0.45);
+}
+
+.dialog {
+  position: fixed;
+  z-index: 51;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(520px, calc(100vw - 2rem));
+  max-height: 90dvh;
+  overflow-y: auto;
+  display: grid;
+  gap: 0.875rem;
+  padding: 1.5rem;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+
+  h2 {
+    font-size: var(--t-xl);
+  }
+
+  h3 {
+    margin-top: 0.5rem;
+    font-size: var(--t-md);
+  }
+
+  footer {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .spacer {
+    flex: 1;
+  }
+}
+
+.row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: var(--t-sm);
+  cursor: pointer;
+
+  input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent);
+  }
+}
+
+.cats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  input {
+    height: 38px;
+    padding: 0 0.625rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    background: var(--surface);
+
+    &:first-child {
+      flex: 1;
+      min-width: 0;
+    }
+
+    &[type='number'] {
+      width: 4.5rem;
+      text-align: right;
+    }
+  }
+}
+
+.sum.warn {
+  color: var(--sub);
+  font-weight: 700;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  font-size: var(--t-sm);
+
+  input {
+    width: 4rem;
+    height: 34px;
+    margin: 0 0.25rem;
+    padding: 0 0.4rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    text-align: right;
+  }
+}
+
+.muted {
+  color: var(--ink-3);
+}
+
+.danger:hover {
+  color: var(--cancel);
+}
+
+.alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+@media (max-width: 560px) {
+  .row2 {
+    grid-template-columns: 1fr;
+  }
+
+  .name {
+    min-width: 8rem;
+  }
+}

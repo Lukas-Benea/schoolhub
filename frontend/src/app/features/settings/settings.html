@@ -163,6 +163,27 @@
       </div>
       <input type="checkbox" class="switch" [checked]="s.showWeekend" (change)="setWeekend($any($event.target).checked)" />
     </label>
+    <div class="row ical">
+      <div>
+        <strong>In eigenen Kalender übernehmen</strong>
+        <span class="muted">Ein Abo-Link für Apple, Google oder Outlook: Stundenplan der nächsten Wochen, Prüfungen und Termine.
+          Wer den Link kennt, sieht deinen Plan. Teile ihn also nicht.</span>
+      </div>
+      @if (!ical()) {
+        <button type="button" class="btn" (click)="createIcal()" [disabled]="icalBusy()"><sh-icon name="calendar" [size]="16" /> Link erstellen</button>
+      }
+    </div>
+    @if (ical(); as l) {
+      <div class="ical-link">
+        <input [value]="l.url" readonly aria-label="Kalender-Link" (focus)="$any($event.target).select()" />
+        <button type="button" class="btn small" (click)="copyIcal(l.url)">{{ icalCopied() ? 'Kopiert' : 'Kopieren' }}</button>
+        <a class="btn small primary" [href]="l.webcal">Abonnieren</a>
+      </div>
+      <p class="muted small-actions">
+        <button type="button" class="link" (click)="createIcal()" [disabled]="icalBusy()">Neuen Link erzeugen</button> (der alte hört auf zu funktionieren) ·
+        <button type="button" class="link" (click)="deleteIcal()" [disabled]="icalBusy()">Link löschen</button>
+      </p>
+    }
   </section>
 }
 

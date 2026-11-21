@@ -36,7 +36,7 @@ export class ChatStore {
               id: m.id,
               senderName: m.sender.name,
               mine,
-              preview: m.body ?? (m.attachments.length === 1 ? 'Datei gesendet' : `${m.attachments.length} Dateien gesendet`),
+              preview: m.poll ? `Umfrage: ${m.poll.question}` : m.body ?? (m.attachments.length === 1 ? 'Datei gesendet' : `${m.attachments.length} Dateien gesendet`),
               createdAt: m.createdAt,
             },
             unreadCount: mine || this.activeChatId() === e.chatId ? c.unreadCount : c.unreadCount + 1,

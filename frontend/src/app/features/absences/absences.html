@@ -73,6 +73,35 @@
       <p class="all-good"><sh-icon name="check" [size]="20" /> Alle Abwesenheiten sind entschuldigt.</p>
     }
 
+    @if (stats(); as st) {
+      @if (st.subjects.length) {
+        <section class="ampel" aria-label="Fehlstunden pro Fach">
+          <header>
+            <h2>Fehlstunden-Ampel <small>{{ st.semester }}</small></h2>
+            <p>Anteil der versäumten Stunden pro Fach. Ab {{ st.limit }} % kann es eine Feststellungsprüfung geben,
+              gelb ab {{ st.yellow }} %, rot ab {{ st.red }} %.</p>
+          </header>
+          <ul>
+            @for (x of st.subjects; track x.subjectCode) {
+              <li [class]="x.level">
+                <span class="light" aria-hidden="true"></span>
+                <span class="subj"><strong>{{ x.subjectCode }}</strong><small>{{ x.subjectName }}</small></span>
+                <span class="bar" aria-hidden="true">
+                  <span class="fill" [style.width.%]="barWidth(x.percent, st.limit)"></span>
+                  <span class="mark" [style.left.%]="barWidth(st.yellow, st.limit)"></span>
+                  <span class="mark" [style.left.%]="barWidth(st.red, st.limit)"></span>
+                </span>
+                <span class="num">
+                  <strong>{{ x.percent.toLocaleString('de-AT', { maximumFractionDigits: 1 }) }} %</strong>
+                  <small>{{ x.missed }} von {{ x.held }} Std.</small>
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    }
+
     <p class="summary">
       {{ d.summary.total }} {{ d.summary.total === 1 ? 'Abwesenheit' : 'Abwesenheiten' }} in diesem Schuljahr,
       {{ d.summary.schoolDays }} {{ d.summary.schoolDays === 1 ? 'Schultag' : 'Schultage' }} betroffen,

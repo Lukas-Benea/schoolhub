@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AbsenceStore } from '../../core/absence-store.service';
 import { Api } from '../../core/api.service';
-import { Absence, AbsenceResponse } from '../../core/api.types';
+import { Absence, AbsenceResponse, AbsenceStats } from '../../core/api.types';
 import { AuthService } from '../../core/auth.service';
 import { ClassroomStore } from '../../core/classroom-store.service';
 import { fmt, hm, parseIso } from '../../core/dates';
@@ -26,6 +26,7 @@ export class AbsencesPage {
   private readonly classrooms = inject(ClassroomStore);
 
   protected readonly data = signal<AbsenceResponse | null>(null);
+  protected readonly stats = signal<AbsenceStats | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal<number | null>(null);
   protected readonly letter = signal<{ absence: Absence; text: string } | null>(null);
@@ -70,6 +71,12 @@ export class AbsencesPage {
       },
       error: (e) => this.error.set(errorMessage(e)),
     });
+    this.api.absenceStats().subscribe({ next: (s) => this.stats.set(s), error: () => this.stats.set(null) });
+  }
+
+  /** Balken bis zur Grenze, darüber voll. */
+  protected barWidth(percent: number, limit: number): number {
+    return Math.min(100, (percent / limit) * 100);
   }
 
   protected range(a: Absence): string {

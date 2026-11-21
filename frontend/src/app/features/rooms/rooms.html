@@ -1,0 +1,71 @@
+<header class="head">
+  <div>
+    <h1>Freie Räume</h1>
+    <p>Für Lerngruppen, Projektarbeit oder einfach Ruhe. Grün heißt: laut Stundenplan frei.</p>
+  </div>
+  <div class="date-nav">
+    <button type="button" class="btn ghost icon" (click)="shift(-1)" aria-label="Vorheriger Schultag"><sh-icon name="left" /></button>
+    <input type="date" [ngModel]="date()" (ngModelChange)="setDate($event)" aria-label="Datum" />
+    <button type="button" class="btn ghost icon" (click)="shift(1)" aria-label="Nächster Schultag"><sh-icon name="right" /></button>
+  </div>
+</header>
+
+@if (error()) {
+  <section class="empty">
+    <sh-icon name="lock" [size]="32" />
+    <p>{{ noRight() ? 'Dein Untis-Konto darf keine Raumpläne sehen. Das legt die Schule fest.' : error() }}</p>
+  </section>
+}
+
+@if (data(); as d) {
+  <div class="filters">
+    <div class="units" role="group" aria-label="Stunde">
+      <button type="button" class="chip" [class.on]="unit() === null" (click)="unit.set(null)">Ganzer Tag</button>
+      @for (u of d.timegrid; track u.name) {
+        <button type="button" class="chip" [class.on]="unit() === u.name" (click)="unit.set(u.name)" [title]="hm(u.start) + '–' + hm(u.end)">
+          {{ u.name }}.
+        </button>
+      }
+    </div>
+    <input class="search" type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Raum suchen" aria-label="Raum suchen" />
+  </div>
+
+  <p class="count" [class.loading]="loading()">
+    {{ fmt.long(d.date) }}:
+    @if (unit(); as u) {
+      {{ rooms().length }} {{ rooms().length === 1 ? 'Raum' : 'Räume' }} in der {{ u }}. Stunde frei
+    } @else {
+      {{ rooms().length }} Räume, sortiert nach freien Stunden
+    }
+  </p>
+
+  <div class="grid-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="room">Raum</th>
+          @for (u of d.timegrid; track u.name) {
+            <th [class.sel]="unit() === u.name"><span>{{ u.name }}</span><small>{{ hm(u.start) }}</small></th>
+          }
+          <th class="free">frei</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rooms(); track r.code) {
+          <tr>
+            <th class="room" scope="row"><strong>{{ r.code }}</strong>@if (r.name && r.name !== r.code) {<small>{{ r.name }}</small>}</th>
+            @for (u of d.timegrid; track u.name) {
+              <td [class.yes]="isFree(r, u.name)" [class.sel]="unit() === u.name"
+                [attr.aria-label]="u.name + '. Stunde ' + (isFree(r, u.name) ? 'frei' : 'belegt')"></td>
+            }
+            <td class="free">{{ r.freeUnits.length }}</td>
+          </tr>
+        } @empty {
+          <tr><td [attr.colspan]="d.timegrid.length + 2" class="none">Kein passender Raum frei.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+} @else if (!error()) {
+  <div class="skeleton" style="height: 320px"></div>
+}

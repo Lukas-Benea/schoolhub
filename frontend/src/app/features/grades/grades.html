@@ -1,0 +1,213 @@
+<header class="head">
+  <div>
+    <h1>{{ isStudent() ? 'Meine Noten' : 'Notenbücher' }}</h1>
+    <p>
+      @if (isStudent()) {
+        Was deine Lehrkräfte freigegeben haben. Mit dem Notenrechner siehst du, was du für deine Wunschnote brauchst.
+      } @else {
+        Noten pro Klasse und Fach, mit Bereichen, Gewichtung und Notenvorschlag. Ohne Excel.
+      }
+    </p>
+  </div>
+  @if (!isStudent()) {
+    <button type="button" class="btn primary" (click)="openCreate()"><sh-icon name="plus" [size]="16" /> Neues Notenbuch</button>
+  }
+</header>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+
+<!-- ── Lehrkraft ───────────────────────────────────────────── -->
+@if (!isStudent()) {
+  @if (createOpen()) {
+    <form class="create card" (ngSubmit)="create()">
+      <h2>Neues Notenbuch</h2>
+      @if (options(); as o) {
+        @if (!o.classrooms.length) {
+          <p class="muted">Du bist noch in keinem Klassenraum als Lehrkraft eingetragen. Lege zuerst unter „Klassen“ einen an.</p>
+        } @else {
+          <div class="row3">
+            <div class="field">
+              <label for="g-class">Klasse</label>
+              <select id="g-class" name="classroom" [(ngModel)]="form.classroomId">
+                @for (c of o.classrooms; track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+              </select>
+            </div>
+            <div class="field">
+              <label for="g-subject">Fach</label>
+              <input id="g-subject" name="subject" [(ngModel)]="form.subjectCode" list="g-subjects" required maxlength="20" placeholder="z. B. POS" />
+              <datalist id="g-subjects">
+                @for (s of o.subjectCodes; track s) { <option [value]="s"></option> }
+              </datalist>
+            </div>
+            <div class="field">
+              <label for="g-title">Titel (optional)</label>
+              <input id="g-title" name="title" [(ngModel)]="form.title" maxlength="120" placeholder="z. B. POS 4BHITM, 1. Semester" />
+            </div>
+          </div>
+          <p class="muted">Startet mit den Bereichen Schularbeiten 50 %, Tests und Abgaben 30 %, Mitarbeit 20 %. Kannst du jederzeit ändern.</p>
+          <div class="buttons">
+            <button type="button" class="btn" (click)="createOpen.set(false)">Abbrechen</button>
+            <button type="submit" class="btn primary" [disabled]="!form.classroomId || !form.subjectCode.trim()">Anlegen</button>
+          </div>
+        }
+      } @else {
+        <div class="skeleton" style="height: 64px"></div>
+      }
+    </form>
+  }
+
+  @if (books(); as list) {
+    @if (!list.length && !createOpen()) {
+      <section class="empty">
+        <sh-icon name="star" [size]="32" />
+        <p>Noch keine Notenbücher. Lege für jede Klasse und jedes Fach eins an.</p>
+      </section>
+    }
+    <ul class="books">
+      @for (b of list; track b.id) {
+        <li>
+          <a class="book card" [routerLink]="['/noten', b.id]">
+            <span class="code">{{ b.subjectCode }}</span>
+            <span class="info">
+              <strong>{{ b.title }}</strong>
+              <small>{{ b.className }}: {{ b.students }} Schüler:innen, {{ b.columns }} Leistungen</small>
+            </span>
+            <sh-icon name="right" [size]="18" />
+          </a>
+        </li>
+      }
+    </ul>
+  } @else if (!error()) {
+    <div class="skeleton" style="height: 160px"></div>
+  }
+}
+
+<!-- ── Schüler:in ──────────────────────────────────────────── -->
+@if (isStudent()) {
+  @if (mine(); as list) {
+    @if (!list.length) {
+      <section class="empty">
+        <sh-icon name="star" [size]="32" />
+        <p>Noch keine Noten freigegeben. Sobald eine Lehrkraft eine Note freigibt, steht sie hier.</p>
+      </section>
+    }
+    <div class="subjects">
+      @for (b of list; track b.id) {
+        @let isOpen = open() === b.id;
+        <article class="subject card" [class.open]="isOpen">
+          <button type="button" class="subject-head" (click)="toggle(b)" [attr.aria-expanded]="isOpen">
+            <span class="code">{{ b.subjectCode }}</span>
+            <span class="info">
+              <strong>{{ b.title }}</strong>
+              <small>{{ b.teacher }}, {{ b.columns.length }} Noten</small>
+            </span>
+            @if (b.showAverage && b.average !== null) {
+              <span class="avg" [style.color]="gradeColor(b.average)" title="Aktueller Schnitt">
+                <strong>{{ fmtGrade(b.average) }}</strong>
+                <small>Vorschlag {{ b.suggestion }}</small>
+              </span>
+            }
+            <sh-icon [name]="isOpen ? 'close' : 'right'" [size]="16" />
+          </button>
+
+          @if (isOpen) {
+            <div class="body">
+              @for (c of b.categories; track c.id) {
+                @let cols = columnsOf(b, c.id);
+                @if (cols.length) {
+                  <h3>{{ c.name }} <small>{{ c.weight }} %</small></h3>
+                  <ul class="entries">
+                    @for (col of cols; track col.id) {
+                      <li>
+                        <span class="e-name">
+                          {{ col.name }}
+                          <small>{{ kindLabels[col.kind] }}@if (col.date) {, {{ fmt.dayMonthShort(col.date) }}}@if (col.weight !== 1) {, zählt ×{{ col.weight }}}</small>
+                        </span>
+                        @if (col.entry?.absent) {
+                          <span class="e-val muted">gefehlt</span>
+                        } @else if (col.entry?.effective) {
+                          <span class="e-val" [style.color]="gradeColor(col.entry!.effective)">
+                            @if (col.scale === 'POINTS') { <small>{{ col.entry!.points }}/{{ col.maxPoints }} P.</small> }
+                            <strong>{{ fmtGrade(col.entry!.effective) }}</strong>
+                          </span>
+                        } @else {
+                          <span class="e-val muted">–</span>
+                        }
+                      </li>
+                      @if (col.entry?.comment) { <li class="comment">„{{ col.entry!.comment }}“</li> }
+                    }
+                  </ul>
+                }
+              }
+
+              @let s = calc()[b.id];
+              @if (s && b.categories.length) {
+                <section class="calc" aria-label="Notenrechner">
+                  <h3><sh-icon name="grid" [size]="16" /> Notenrechner</h3>
+                  <div class="calc-row">
+                    <label>
+                      Wunschnote
+                      <select [ngModel]="s.target" (ngModelChange)="setCalc(b, { target: +$event })">
+                        @for (n of [1, 2, 3, 4]; track n) { <option [ngValue]="n">{{ n }} ({{ gradeNames[n] }})</option> }
+                      </select>
+                    </label>
+                    <label>
+                      Nächste Leistung in
+                      <select [ngModel]="s.categoryId" (ngModelChange)="setCalc(b, { categoryId: +$event })">
+                        @for (c of b.categories; track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+                      </select>
+                    </label>
+                    <label>
+                      zählt
+                      <select [ngModel]="s.weight" (ngModelChange)="setCalc(b, { weight: +$event })">
+                        <option [ngValue]="0.5">halb</option>
+                        <option [ngValue]="1">normal</option>
+                        <option [ngValue]="2">doppelt</option>
+                      </select>
+                    </label>
+                  </div>
+                  @let req = required(b);
+                  <p class="answer" [class.bad]="req === null">
+                    @if (req === null) {
+                      Mit einer Leistung allein geht sich die {{ s.target }} nicht mehr aus.
+                    } @else if (req === 5) {
+                      Du schaffst die {{ s.target }} sogar mit einer 5. Entspannt.
+                    } @else {
+                      Du brauchst mindestens eine <strong [style.color]="gradeColor(req)">{{ req }}</strong> ({{ gradeNames[req] }}).
+                    }
+                  </p>
+
+                  <div class="hypo">
+                    <span>Was wäre, wenn ich in {{ categoryName(b, s.categoryId) }} eine</span>
+                    <input [ngModel]="s.newGrade" (ngModelChange)="setCalc(b, { newGrade: $event })" (keydown.enter)="addHypo(b)"
+                      inputmode="decimal" placeholder="2" aria-label="Gedachte Note" />
+                    <button type="button" class="btn small" (click)="addHypo(b)">dazurechnen</button>
+                  </div>
+                  @if (s.hypos.length) {
+                    <ul class="chips">
+                      @for (h of s.hypos; track $index) {
+                        <li>{{ categoryName(b, h.categoryId) }}: {{ fmtGrade(h.grade) }}@if (h.weight !== 1) { ×{{ h.weight }} }
+                          <button type="button" (click)="removeHypo(b, $index)" aria-label="Entfernen"><sh-icon name="close" [size]="12" /></button>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  @let p = projected(b);
+                  <p class="projected">
+                    @if (s.hypos.length) { Damit läge dein Schnitt bei } @else { Dein Schnitt aus den freigegebenen Noten: }
+                    <strong [style.color]="gradeColor(p)">{{ fmtGrade(p) }}</strong>@if (p !== null) {, also eine {{ suggestionOf(p) }}.}
+                  </p>
+                  <p class="muted small">Eigene Rechnung mit den Gewichten deiner Lehrkraft, ohne Gewähr. Die Note legt deine Lehrkraft fest.</p>
+                </section>
+              }
+            </div>
+          }
+        </article>
+      }
+    </div>
+  } @else if (!error()) {
+    <div class="skeleton" style="height: 200px"></div>
+  }
+}

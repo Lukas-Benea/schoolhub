@@ -22,6 +22,8 @@ interface NavItem {
   label: string;
   icon: string;
   badge?: number;
+  /** Überschrift vor diesem Eintrag in der Seitenleiste. */
+  section?: string;
 }
 
 @Component({
@@ -60,6 +62,14 @@ export class Shell {
     if (!this.auth.isAdmin()) items.push({ path: '/abgaben', label: 'Abgaben', icon: 'upload', badge: this.moodle.urgent() });
     if (this.auth.user()?.role === 'SCHUELER') {
       items.push({ path: '/abwesenheiten', label: 'Abwesenheiten', icon: 'clipboard', badge: this.absences.open().length });
+    }
+    if (!this.auth.isAdmin()) {
+      const student = this.auth.user()?.role === 'SCHUELER';
+      items.push(
+        { path: '/noten', label: student ? 'Meine Noten' : 'Notenbuch', icon: 'star', section: 'Werkzeuge' },
+        ...(student ? [{ path: '/hausuebungen', label: 'Hausübungen', icon: 'note' }] : []),
+        { path: '/raeume', label: 'Freie Räume', icon: 'pin' },
+      );
     }
     if (this.auth.isAdmin()) items.push({ path: '/admin', label: 'System', icon: 'shield' });
     return items;

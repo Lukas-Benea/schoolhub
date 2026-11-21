@@ -14,6 +14,7 @@
 
   <nav>
     @for (item of nav(); track item.path) {
+      @if (item.section) { <span class="nav-section">{{ item.section }}</span> }
       <a [routerLink]="item.path" routerLinkActive="active">
         <sh-icon [name]="item.icon" />
         <span>{{ item.label }}</span>

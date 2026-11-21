@@ -210,6 +210,9 @@ public class MockSeeder {
         LocalDate projectDue = LocalDate.of(2026, 12, 18).isAfter(today) ? LocalDate.of(2026, 12, 18) : next(today.plusDays(21), DayOfWeek.FRIDAY);
         event(c4b, huber, EventKind.ABGABE, "Abgabe Semesterprojekt ITP", "ITP",
                 "Abgabe als ZIP im Ordner ITP, Präsentation in der Woche danach.", projectDue, null, null);
+        event(c4b, huber, EventKind.TEST, "Test 2: Collections und Streams", "POS",
+                "Listen, Maps, Streams. Übungen 05 bis 07 wiederholen.",
+                next(today.plusDays(12), DayOfWeek.TUESDAY), LocalTime.of(8, 0), LocalTime.of(8, 50));
         event(c4b, jonas, EventKind.TEST, "Vokabeltest Englisch Unit 5", "E", null,
                 next(today.plusDays(10), DayOfWeek.MONDAY), LocalTime.of(12, 35), LocalTime.of(13, 25));
         event(c4b, jonas, EventKind.TERMIN, "Wandertag Kahlenberg", null,

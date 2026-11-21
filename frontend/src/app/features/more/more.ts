@@ -30,6 +30,15 @@ import { Icon } from '../../shared/icon';
           @if (absences.open().length) { <em class="warn">{{ absences.open().length }} offen</em> }
           <sh-icon name="right" [size]="18" /></a>
       }
+      @if (!auth.isAdmin()) {
+        <a routerLink="/noten"><sh-icon name="star" /> <span>{{ auth.user()?.role === 'SCHUELER' ? 'Meine Noten' : 'Notenbuch' }}</span><sh-icon name="right" [size]="18" /></a>
+      }
+      @if (auth.user()?.role === 'SCHUELER') {
+        <a routerLink="/hausuebungen"><sh-icon name="note" /> <span>Hausübungen</span><sh-icon name="right" [size]="18" /></a>
+      }
+      @if (!auth.isAdmin()) {
+        <a routerLink="/raeume"><sh-icon name="pin" /> <span>Freie Räume</span><sh-icon name="right" [size]="18" /></a>
+      }
       <button type="button" (click)="palette.show()"><sh-icon name="search" /> <span>Suche</span><sh-icon name="right" [size]="18" /></button>
       <a routerLink="/einstellungen"><sh-icon name="settings" /> <span>Einstellungen</span><sh-icon name="right" [size]="18" /></a>
       @if (auth.isAdmin()) {

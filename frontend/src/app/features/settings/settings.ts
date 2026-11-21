@@ -39,6 +39,9 @@ export class SettingsPage {
   ];
 
   protected readonly settings = signal<Settings | null>(null);
+  protected readonly ical = signal<{ url: string; webcal: string } | null>(null);
+  protected readonly icalBusy = signal(false);
+  protected readonly icalCopied = signal(false);
   protected readonly subjects = signal<MetaSubject[]>([]);
   protected readonly noUntis = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -52,6 +55,7 @@ export class SettingsPage {
   ];
 
   constructor() {
+    this.api.icalLink().subscribe({ next: (r) => this.ical.set(r.link ?? null), error: () => undefined });
     this.api.settings().subscribe({
       next: (s) => {
         this.settings.set(s);
@@ -156,6 +160,43 @@ export class SettingsPage {
         if (errorCode(e) === 'NO_UNTIS') this.noUntis.set(true);
         else this.error.set(errorMessage(e));
       },
+    });
+  }
+
+  // ── Kalender-Abo (iCal) ───────────────────────────────────
+
+  protected createIcal(): void {
+    this.icalBusy.set(true);
+    this.api.createIcalLink().subscribe({
+      next: (r) => {
+        this.icalBusy.set(false);
+        this.ical.set(r.link);
+      },
+      error: (e) => {
+        this.icalBusy.set(false);
+        this.error.set(errorMessage(e));
+      },
+    });
+  }
+
+  protected deleteIcal(): void {
+    this.icalBusy.set(true);
+    this.api.deleteIcalLink().subscribe({
+      next: () => {
+        this.icalBusy.set(false);
+        this.ical.set(null);
+      },
+      error: (e) => {
+        this.icalBusy.set(false);
+        this.error.set(errorMessage(e));
+      },
+    });
+  }
+
+  protected copyIcal(url: string): void {
+    void navigator.clipboard?.writeText(url).then(() => {
+      this.icalCopied.set(true);
+      setTimeout(() => this.icalCopied.set(false), 2000);
     });
   }
 }

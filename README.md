@@ -4,9 +4,9 @@
 Klassenkommunikation (wie Teams) und Abgaben (wie Moodle) in einer App: am Desktop und am Handy,
 hell und dunkel.
 
-> Status: **Stufe 7 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite, Stundenplan,
+> Status: **Stufe 8 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite, Stundenplan,
 > Klassenräume, Chats in Echtzeit, Prüfungskalender, Abwesenheiten, Moodle-Abgaben,
-> Push-Benachrichtigungen und installierbare App (PWA).
+> Push-Benachrichtigungen, installierbare App (PWA), Notenbuch und Extras.
 > Was noch kommt, steht in der [Roadmap](ROADMAP.md).
 
 <!-- Screenshots: Bilder in docs/screenshots/ ablegen, dann die Platzhalter ersetzen -->
@@ -55,6 +55,14 @@ hell und dunkel.
   per Push: Prüfungen, Moodle-Abgaben, Entschuldigungsfristen und Änderungen für morgen. Chat-Nachrichten
   kommen sofort. Die Verschlüsselung (RFC 8291/8292) ist selbst umgesetzt und mit den offiziellen
   Testvektoren geprüft.
+- **Notenbuch für Lehrkräfte**: statt Excel. Bereiche mit Gewichtung (z. B. Schularbeiten 50 %,
+  Tests 30 %, Mitarbeit 20 %), eigene Bereiche und Leistungen dazu, Noten oder Punkte mit
+  Notenschlüssel, Schularbeiten und Tests direkt aus dem Kalender übernehmen. Die Tabelle rechnet
+  live Schnitte und einen Notenvorschlag; die Note legt die Lehrkraft selbst fest. Export für Excel.
+- **Meine Noten und Notenrechner**: Schüler:innen sehen freigegebene Noten und rechnen aus, was sie
+  für ihre Wunschnote brauchen („Was brauche ich bei der SA für eine 2?“).
+- **Extras**: Fehlstunden-Ampel pro Fach, Hausübungs-Tracker mit Erinnerung, freie Räume finden,
+  Umfragen im Chat und ein Abo-Link für den eigenen Kalender (Apple, Google, Outlook).
 - **Demo-Modus**: eine erfundene Beispielschule (HTL, vier Klassen, 13 Lehrkräfte, Vertretungen
   und Entfälle jede Woche, Klassenlisten, Beispiel-Ankündigungen und Unterlagen). So lässt sich die
   App ganz ohne Untis-Zugang vorführen.

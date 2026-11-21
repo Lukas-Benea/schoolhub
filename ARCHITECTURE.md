@@ -116,7 +116,14 @@ schoolhub/
 | **push_subscription** | id, user_id, endpoint (unique), p256dh, auth, user_agent, last_success_at, failure_count |
 | **push_log** | (user_id, dedupe_key), sent_at – verhindert doppelte Erinnerungen |
 | user_settings.**push_*** | push_exams, push_excuses, push_moodle, push_timetable, push_chat, push_hour (6–21) |
-| grade_entry, homework, poll, poll_vote, ical_token | Stufe 8 |
+| **gradebook** | id, classroom_id, owner_id, subject_code, title, grade_key („89,76,63,50“ = Prozent ab Note 1–4), show_average |
+| **grade_category** | id, gradebook_id, name, weight (Prozent), position |
+| **grade_column** | id, gradebook_id, category_id, name, kind, scale (`GRADE`/`POINTS`), max_points, weight, column_date, calendar_event_id, visible_to_students |
+| **grade_entry** | (column_id, student_id), grade, points, absent, comment |
+| **grade_final** | (gradebook_id, student_id), grade, comment – von der Lehrkraft festgelegte Note |
+| **homework** | id, user_id, title, subject_code, due_date, notes, done_at |
+| **chat_poll** | message_id (PK), question, multiple, anonymous, closed; **chat_poll_option** (id, message_id, text, position); **chat_poll_vote** (option_id, user_id) |
+| user_settings.**ical_token** | geheimer Token für den Kalender-Abo-Link |
 
 ## API-Übersicht
 
@@ -219,8 +226,27 @@ Fremde Klassenräume antworten mit **404** (nicht 403), damit ihre IDs nicht err
 | POST | `/api/push/test` | Testnachricht an alle eigenen Geräte |
 | GET/PUT | `/api/settings` (`push`) | Kategorien und Uhrzeit |
 
-### Später (Auszug)
-`/api/tools/**` · `/api/ical/{token}.ics`
+### Stufe 8
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET/POST | `/api/gradebooks` | eigene Notenbücher / neues anlegen (`classroomId`, `subjectCode`, `title`) |
+| GET | `/api/gradebooks/options` | Klassen (als Lehrkraft) und Fächer aus Untis |
+| GET/PUT/DELETE | `/api/gradebooks/{id}` | ganze Tabelle mit Schnitten / Titel, Notenschlüssel, `showAverage` / löschen |
+| POST, PUT/DELETE | `/api/gradebooks/{id}/categories`, `…/categories/{cid}` | Bereiche und Gewichtung |
+| POST, PUT/DELETE | `/api/gradebooks/{id}/columns`, `…/columns/{colId}` | Leistungen |
+| PUT | `/api/gradebooks/{id}/entries` | Noten speichern (Liste, leer = löschen) |
+| PUT | `/api/gradebooks/{id}/final/{studentId}` | festgelegte Note |
+| GET | `/api/gradebooks/{id}/events` | Kalendereinträge der Klasse, die noch keine Leistung sind |
+| GET | `/api/gradebooks/{id}/export.csv` | Export für Excel |
+| GET | `/api/grades/me` | eigene freigegebene Noten (Schüler:innen) |
+| GET | `/api/absences/stats` | Fehlstunden pro Fach im laufenden Semester |
+| GET/POST, PUT/DELETE | `/api/homework`, `/api/homework/{id}` | Hausübungen (`?all=true` inkl. erledigter) |
+| GET | `/api/rooms/free?date=` | Raumbelegung pro Stunde |
+| POST | `/api/chats/{id}/polls` | Umfrage starten |
+| POST | `/api/polls/{messageId}/vote`, `…/close` | abstimmen (Liste, leer = zurückziehen) / beenden |
+| GET/POST/DELETE | `/api/ical` | Abo-Link anzeigen / neu erzeugen / löschen |
+| GET | `/api/ical/feed/{token}.ics` | Kalender-Feed (ohne Login, nur mit Token) |
 
 ## Klassenräume (Stufe 2)
 
@@ -289,6 +315,15 @@ Scheduler (jede volle Stunde) ──► ReminderJob ──► Kalender, Abwesenh
 - **Inhalt:** im Format des Angular-Service-Workers (`notification` + `onActionClick`), Antippen öffnet die passende Seite (z. B. `/abwesenheiten`).
 - **Chat:** Push nur an Mitglieder ohne offene WebSocket-Verbindung; gleiche Chats ersetzen ihre Benachrichtigung (`tag`).
 - **PWA:** `@angular/service-worker`. App-Shell wird vorab geladen; `/api/today`, `/api/timetable*`, `/api/calendar*`, `/api/settings`, `/api/auth/me` nach „Netz zuerst, sonst Cache“ (14 Tage). nginx liefert `ngsw-worker.js`, `ngsw.json` und das Manifest ohne Cache aus. Beim Abmelden werden Daten-Caches und Push-Abo des Geräts entfernt.
+
+## Notenbuch & Extras (Stufe 8)
+
+- **Berechnung:** Punkte → Note über den Notenschlüssel; je Bereich gewichteter Schnitt der Leistungen; Gesamtschnitt = gewichteter Schnitt der Bereiche, die schon Noten haben (Gewichte müssen nicht 100 ergeben). Vorschlag rundet x,5 zugunsten der Schüler:innen. `GradeCalculator` (Java) und `shared/grades.ts` (Notenrechner im Browser) folgen denselben Regeln.
+- **Rechte:** Nur die Lehrkraft, die das Notenbuch angelegt hat, sieht und ändert es (sie muss Lehrkraft im Klassenraum sein). Schüler:innen bekommen nur eigene Noten aus freigegebenen Leistungen, Schnitt und Vorschlag nur bei `showAverage`.
+- **Fehlstunden-Ampel:** gehaltene Stunden aus dem Stundenplan (ohne Entfall), versäumte aus den Abwesenheiten, jeweils pro Fach im laufenden Semester.
+- **Freie Räume:** Real: Untis-Stundenplan je Raum (Typ 4), gecacht; Mock: aus allen Klassenplänen. Fehlt das Recht in Untis, kommt `403 NO_RIGHT`.
+- **Umfragen:** eine Chatnachricht mit angehängter Umfrage. Änderungen gehen per WebSocket als `poll`-Ereignis an alle; die eigenen Stimmen kommen nur in der eigenen Antwort mit.
+- **iCal:** RFC 5545, Zeiten in UTC, Text maskiert, Zeilen nach 75 Byte gefaltet. Der Token ist 24 Byte zufällig (SecureRandom); neu erzeugen macht den alten Link ungültig.
 
 ## Sicherheit
 
