@@ -44,6 +44,7 @@ schoolhub/
 │   │   │   └── UntisCache.java        # 15-Minuten-Cache
 │   │   ├── timetable/      # Mapping → Lessons, REST, Fachfarben, Notizen
 │   │   ├── today/          # Aggregation für die Startseite
+│   │   ├── calendar/       # Termine, Erinnerungen, Untis-Prüfungen
 │   │   ├── chat/           # Chats, Nachrichten, WebSocket (ChatSocket, ChatHub, Tickets)
 │   │   ├── classroom/      # Klassenräume, Mitglieder, Ankündigungen, Kommentare, Sync
 │   │   ├── files/          # Dateiablage, Speicher, Dateitypen
@@ -60,8 +61,10 @@ schoolhub/
         │   ├── login/
         │   ├── today/
         │   ├── timetable/  # Woche, Tag, Stunden-Detail mit Farbe und Notiz
+        │   ├── calendar/   # Monat, Woche, Liste, Termin-Editor, Details mit Erinnerungen
         │   ├── chats/      # Chatliste, Unterhaltung, neuer Chat
         │   ├── classrooms/ # Klassenliste, Klassenraum mit Ankündigungen, Dateien, Mitgliedern
+        │   ├── more/       # „Mehr“-Seite am Handy
         │   ├── settings/
         │   └── admin/
         └── shared/         # Icons, Formatierung von Stunden
@@ -99,7 +102,9 @@ schoolhub/
 | **chat_read** | (chat_id, user_id), last_read_id – Lesestand für Ungelesen-Zähler und Lesebestätigungen |
 | **chat_message** | id, chat_id, sender_id, body, created_at, deleted_at |
 | **chat_attachment** | id, message_id, chat_id, original_name, content_type, size_bytes, storage_key |
-| calendar_event, reminder | Stufe 4 |
+| **calendar_event** | id, scope (`CLASS`/`PRIVATE`), classroom_id, owner_id, kind (`SCHULARBEIT`/`TEST`/`ABGABE`/`TERMIN`), title, subject_code, description, event_date, start_time, end_time |
+| **event_reminder** | (event_id, user_id), days_before („7,3,1“) – eigene Erinnerungen je Termin |
+| user_settings.**reminder_days** | Standard-Erinnerungen, z. B. „7,3,1“ |
 | absence, excuse | Stufe 5 |
 | moodle_account, moodle_submission | Stufe 6 |
 | push_subscription, notification | Stufe 7 |
@@ -167,8 +172,18 @@ Fremde Klassenräume antworten mit **404** (nicht 403), damit ihre IDs nicht err
 | GET | `/api/chat-files/{id}/content` | Anhang (nur für Chat-Mitglieder) |
 | WS | `/ws/chat?ticket=…` | Live-Ereignisse |
 
+### Stufe 4
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/api/calendar?from=&to=` | Klassen- und private Termine plus Prüfungen aus Untis (max. 92 Tage) |
+| GET | `/api/calendar/upcoming?days=` | kommende Termine mit „in X Tagen“ und `remindToday` |
+| GET | `/api/calendar/options` | Klassen, in denen man eintragen darf, Fächer, Arten, Standard-Erinnerungen |
+| POST/PUT/DELETE | `/api/calendar/events[/{id}]` | Termin anlegen, ändern, löschen |
+| PUT | `/api/calendar/events/{id}/reminders` | eigene Erinnerungen (`{ "days": [7,3,1] }`, `null` = Standard) |
+
 ### Später (Auszug)
-`/api/calendar/**` · `/api/absences/**` · `/api/moodle/**` · `/api/push/**` · `/api/tools/**` · `/api/ical/{token}.ics`
+`/api/absences/**` · `/api/moodle/**` · `/api/push/**` · `/api/tools/**` · `/api/ical/{token}.ics`
 
 ## Klassenräume (Stufe 2)
 
@@ -197,6 +212,13 @@ Client ──POST /api/chats/{id}/messages► ChatResource ──(nach Commit)�
 - **Wiederverbinden:** Der Client verbindet sich mit wachsender Pause neu (1 s bis 30 s) und lädt danach Liste und offenen Chat nach. Der Server pingt alle 30 s, nginx hält die Verbindung bis zu 1 h offen.
 - **Skalierung:** Die Verbindungen liegen im Speicher einer Backend-Instanz. Für mehrere Instanzen bräuchte es einen Pub/Sub-Kanal (z. B. PostgreSQL `LISTEN/NOTIFY`).
 - **Datenschutz:** Admin-Konten nehmen nicht an Chats teil und können sie nicht lesen.
+
+## Kalender (Stufe 4)
+
+- **Quellen:** in SchoolHub eingetragene Termine (Klasse oder privat) und Prüfungen aus dem Untis-Stundenplan (`lstype = ex`). Untis-Prüfungen sind nur lesbar und fallen weg, sobald die Klasse für dasselbe Fach am selben Tag selbst einen Termin einträgt.
+- **Rechte:** Klassentermine sehen alle Mitglieder; eintragen dürfen Lehrkräfte und Klassensprecher:innen; ändern und löschen die Person, die eingetragen hat, sowie Lehrkräfte der Klasse. Private Termine sieht nur ihr:e Besitzer:in (fremde → 404).
+- **Erinnerungen:** pro Person Standard-Tage (Einstellungen) oder eigene Tage je Termin. `/api/calendar/upcoming` meldet `remindToday`, wenn heute einer dieser Tage ist. In Stufe 7 verschickt der Quarkus-Scheduler daraus Web-Push-Nachrichten.
+- **Stundenplan:** `TimetableService` hängt passende Klassentermine (gleicher Tag, gleiches Fach, Uhrzeit überschneidet sich) als `eventTitle`/`eventKind` an die Stunde.
 
 ## Sicherheit
 

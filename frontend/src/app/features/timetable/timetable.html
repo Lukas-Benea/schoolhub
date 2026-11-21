@@ -79,7 +79,8 @@
 
       @for (col of columns(); track col.date; let c = $index) {
         @for (p of col.placed; track p.id) {
-          <button type="button" class="lesson" [class]="first(p).status"
+          <button type="button" class="lesson" [class]="first(p).status" [class.has-event]="!!eventOf(p)"
+            [style.--ev]="eventOf(p) ? kinds[eventOf(p)!.kind].color : null"
             [style.grid-row]="(p.row + 2) + ' / span ' + p.span" [style.grid-column]="c + 2"
             [style.--c]="first(p).color" (click)="open(first(p))"
             [attr.aria-label]="first(p).subject.name + ', ' + hm(first(p).start) + ' bis ' + hm(endOf(p)) + (first(p).status !== 'NORMAL' ? ', ' + first(p).statusLabel : '')">
@@ -91,6 +92,8 @@
             <span class="teacher" [class.changed]="first(p).status === 'SUBSTITUTION'">{{ teacherLine(first(p)) }}</span>
             @if (first(p).status !== 'NORMAL') {
               <span class="flag">{{ first(p).statusLabel }}</span>
+            } @else if (eventOf(p); as ev) {
+              <span class="flag event" [style.color]="kinds[ev.kind].color">{{ kinds[ev.kind].short }}</span>
             }
           </button>
         }
@@ -124,6 +127,9 @@
                 @let extra = first(p).lessonText ?? first(p).info ?? first(p).substText;
                 @if (extra && extra !== first(p).statusLabel) {
                   <span class="row3">{{ extra }}</span>
+                }
+                @if (eventOf(p); as ev) {
+                  <span class="event-row" [style.color]="kinds[ev.kind].color"><sh-icon name="calendar" [size]="14" /> {{ ev.title }}</span>
                 }
                 @if (first(p).note) {
                   <span class="note"><sh-icon name="note" [size]="14" /> {{ first(p).note }}</span>

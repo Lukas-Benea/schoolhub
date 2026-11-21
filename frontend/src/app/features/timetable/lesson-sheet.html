@@ -19,6 +19,13 @@
     </p>
   }
 
+  @if (lesson().eventTitle) {
+    <a class="event-link" routerLink="/kalender" [queryParams]="{ datum: lesson().date }">
+      <sh-icon name="calendar" [size]="18" />
+      <span><strong>{{ lesson().eventTitle }}</strong><small>Im Klassenkalender eingetragen</small></span>
+    </a>
+  }
+
   <dl class="facts">
     <div>
       <dt>Raum</dt>

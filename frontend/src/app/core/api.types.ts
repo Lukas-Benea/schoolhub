@@ -60,6 +60,8 @@ export interface Lesson {
   info: string | null;
   color: string;
   note: string | null;
+  eventTitle: string | null;
+  eventKind: EventKind | null;
 }
 
 export interface TimetableResponse {
@@ -142,6 +144,7 @@ export interface Settings {
   theme: 'system' | 'light' | 'dark';
   defaultView: 'WEEK' | 'DAY';
   showWeekend: boolean;
+  reminderDays: number[];
 }
 
 export interface AdminStatus {
@@ -359,3 +362,61 @@ export type ChatEvent =
   | { type: 'read'; chatId: number; userId: number; lastReadId: number }
   | { type: 'typing'; chatId: number; userId: number; name: string }
   | { type: 'chat'; chatId: number };
+
+// ── Kalender (Stufe 4) ──────────────────────────────────────
+
+export type EventKind = 'SCHULARBEIT' | 'TEST' | 'ABGABE' | 'TERMIN';
+
+export interface CalendarEvent {
+  key: string;
+  id: number | null;
+  source: 'SCHOOLHUB' | 'UNTIS';
+  scope: 'CLASS' | 'PRIVATE';
+  kind: EventKind;
+  kindLabel: string;
+  title: string;
+  subjectCode: string | null;
+  subjectName: string | null;
+  description: string | null;
+  date: string;
+  startTime: string | null;
+  endTime: string | null;
+  classroomId: number | null;
+  classroomName: string | null;
+  createdBy: string;
+  canEdit: boolean;
+  reminders: number[];
+  customReminders: boolean;
+}
+
+export interface CalendarResponse {
+  from: string;
+  to: string;
+  events: CalendarEvent[];
+  untisIncluded: boolean;
+}
+
+export interface UpcomingEvent {
+  event: CalendarEvent;
+  daysUntil: number;
+  remindToday: boolean;
+}
+
+export interface EventInput {
+  scope: 'CLASS' | 'PRIVATE';
+  classroomId: number | null;
+  kind: EventKind;
+  title: string;
+  subjectCode: string | null;
+  description: string | null;
+  date: string;
+  startTime: string | null;
+  endTime: string | null;
+}
+
+export interface CalendarOptions {
+  classrooms: { id: number; name: string }[];
+  subjects: { value: string; label: string }[];
+  kinds: { value: EventKind; label: string }[];
+  defaultReminders: number[];
+}

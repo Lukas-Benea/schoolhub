@@ -6,6 +6,7 @@ import { errorCode, errorMessage } from '../../core/errors';
 import { ThemeChoice, ThemeService } from '../../core/theme.service';
 import { Icon } from '../../shared/icon';
 import { SUBJECT_PALETTE } from '../timetable/lesson-sheet';
+import { REMINDER_CHOICES, reminderText } from '../../shared/event-kinds';
 
 @Component({
   selector: 'sh-settings',
@@ -24,6 +25,8 @@ export class SettingsPage {
   protected readonly noUntis = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly palette = SUBJECT_PALETTE;
+  protected readonly reminderChoices = REMINDER_CHOICES;
+  protected readonly reminderText = reminderText;
   protected readonly themes: { value: ThemeChoice; label: string; icon: string }[] = [
     { value: 'system', label: 'Wie das Gerät', icon: 'settings' },
     { value: 'light', label: 'Hell', icon: 'sun' },
@@ -52,6 +55,12 @@ export class SettingsPage {
 
   protected setWeekend(on: boolean): void {
     this.save({ showWeekend: on });
+  }
+
+  protected toggleReminder(days: number): void {
+    const cur = this.settings()?.reminderDays ?? [];
+    const next = cur.includes(days) ? cur.filter((d) => d !== days) : [...cur, days].sort((a, b) => b - a);
+    this.save({ reminderDays: next });
   }
 
   protected setColor(s: MetaSubject, color: string): void {

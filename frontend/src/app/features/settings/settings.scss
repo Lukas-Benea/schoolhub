@@ -230,3 +230,27 @@ label.row {
     grid-template-columns: 1fr;
   }
 }
+
+.reminder-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+
+  button {
+    height: 34px;
+    padding: 0 0.875rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-weight: 600;
+    font-size: var(--t-sm);
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+  }
+}

@@ -49,7 +49,7 @@
 </main>
 
 <nav class="bottombar" aria-label="Hauptnavigation">
-  @for (item of nav(); track item.path) {
+  @for (item of mobileNav(); track item.path) {
     <a [routerLink]="item.path" routerLinkActive="active">
       <span class="icon-wrap">
         <sh-icon [name]="item.icon" [size]="22" />
@@ -58,16 +58,6 @@
       <span>{{ item.label }}</span>
     </a>
   }
-  @if (nav().length < 4) {
-    <button type="button" (click)="palette.show()">
-      <sh-icon name="search" [size]="22" />
-      <span>Suche</span>
-    </button>
-  }
-  <a routerLink="/einstellungen" routerLinkActive="active">
-    <sh-icon name="settings" [size]="22" />
-    <span>Mehr</span>
-  </a>
 </nav>
 
 <sh-confirm-dialog />

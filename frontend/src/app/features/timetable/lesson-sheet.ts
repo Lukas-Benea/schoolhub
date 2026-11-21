@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { Lesson } from '../../core/api.types';
 import { fmt, hm } from '../../core/dates';
@@ -14,7 +15,7 @@ export const SUBJECT_PALETTE = [
 
 @Component({
   selector: 'sh-lesson-sheet',
-  imports: [Icon, FormsModule],
+  imports: [Icon, FormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.escape)': 'closed.emit()' },
   templateUrl: './lesson-sheet.html',

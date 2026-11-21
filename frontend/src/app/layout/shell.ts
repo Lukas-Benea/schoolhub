@@ -45,11 +45,26 @@ export class Shell {
     const items: NavItem[] = [
       { path: '/heute', label: 'Heute', icon: 'today' },
       { path: '/stundenplan', label: 'Stundenplan', icon: 'timetable' },
+      { path: '/kalender', label: 'Kalender', icon: 'calendar' },
       { path: '/klassen', label: 'Klassen', icon: 'users', badge: this.classrooms.unread() },
     ];
     if (!this.auth.isAdmin()) items.push({ path: '/chats', label: 'Chats', icon: 'message', badge: this.chats.unread() });
     if (this.auth.isAdmin()) items.push({ path: '/admin', label: 'System', icon: 'shield' });
     return items;
+  });
+
+  /** Untere Leiste am Handy: höchstens fünf Einträge, der Rest steckt unter "Mehr". */
+  protected readonly mobileNav = computed<NavItem[]>(() => {
+    const admin = this.auth.isAdmin();
+    return [
+      { path: '/heute', label: 'Heute', icon: 'today' },
+      { path: '/stundenplan', label: 'Plan', icon: 'timetable' },
+      { path: '/kalender', label: 'Kalender', icon: 'calendar' },
+      admin
+        ? { path: '/klassen', label: 'Klassen', icon: 'users', badge: this.classrooms.unread() }
+        : { path: '/chats', label: 'Chats', icon: 'message', badge: this.chats.unread() },
+      { path: '/mehr', label: 'Mehr', icon: 'more', badge: admin ? 0 : this.classrooms.unread() },
+    ];
   });
 
   protected readonly initials = computed(() => {

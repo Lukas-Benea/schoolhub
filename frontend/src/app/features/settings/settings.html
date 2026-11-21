@@ -69,6 +69,21 @@
   </section>
 }
 
+@if (settings(); as s) {
+  <section class="group">
+    <div class="group-head">
+      <h2>Erinnerungen</h2>
+      <p class="muted">Standard für alle Termine. Bei einzelnen Terminen kannst du im Kalender etwas anderes einstellen.</p>
+    </div>
+    <div class="reminder-chips" role="group" aria-label="Standard-Erinnerungen">
+      @for (c of reminderChoices; track c.days) {
+        <button type="button" [attr.aria-pressed]="s.reminderDays.includes(c.days)" (click)="toggleReminder(c.days)">{{ c.label }}</button>
+      }
+    </div>
+    <p class="muted">{{ reminderText(s.reminderDays) }}. Bis Push-Benachrichtigungen kommen, erscheinen Erinnerungen auf der Startseite.</p>
+  </section>
+}
+
 <section class="group">
   <div class="group-head">
     <h2>Fachfarben</h2>

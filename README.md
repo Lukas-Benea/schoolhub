@@ -4,14 +4,18 @@
 Klassenkommunikation (wie Teams) und Abgaben (wie Moodle) in einer App: am Desktop und am Handy,
 hell und dunkel.
 
-> Status: **Stufe 3 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite, Stundenplan,
-> Klassenräume mit Ankündigungen und Dateien sowie Chats in Echtzeit.
+> Status: **Stufe 4 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite, Stundenplan,
+> Klassenräume, Chats in Echtzeit und der Prüfungskalender mit Erinnerungen.
 > Was noch kommt, steht in der [Roadmap](ROADMAP.md).
 
 <!-- Screenshots: Bilder in docs/screenshots/ ablegen, dann die Platzhalter ersetzen -->
-| Heute | Stundenplan | Klassenraum | Chat | Handy |
-|---|---|---|---|---|
-| ![Heute-Startseite](docs/screenshots/heute.png) | ![Wochenansicht](docs/screenshots/stundenplan.png) | ![Klassenraum](docs/screenshots/klassenraum.png) | ![Klassenchat](docs/screenshots/chat.png) | ![Tagesansicht am Handy](docs/screenshots/mobil.png) |
+| Heute | Stundenplan | Kalender |
+|---|---|---|
+| ![Heute-Startseite](docs/screenshots/heute.png) | ![Wochenansicht](docs/screenshots/stundenplan.png) | ![Prüfungskalender](docs/screenshots/kalender.png) |
+
+| Klassenraum | Chat | Handy |
+|---|---|---|
+| ![Klassenraum](docs/screenshots/klassenraum.png) | ![Klassenchat](docs/screenshots/chat.png) | ![Tagesansicht am Handy](docs/screenshots/mobil.png) |
 
 ---
 
@@ -35,6 +39,10 @@ hell und dunkel.
 - **Chats in Echtzeit**: Klassenchat für jede Klasse und Einzelchats (Schüler:innen, Lehrkräfte,
   untereinander). Mit Lesebestätigung, „… schreibt“-Anzeige, Online-Punkt, Bildern und Dateien,
   Suche über alle Chats und automatischem Wiederverbinden. Läuft über WebSockets.
+- **Prüfungskalender**: Schularbeiten, Tests und Abgaben pro Klasse (eingetragen von Lehrkräften
+  und Klassensprecher:innen), private Termine und automatisch übernommene Prüfungen aus Untis.
+  Monats-, Wochen- und Listenansicht. Erinnerungen sind frei einstellbar (z. B. 7, 3 und 1 Tag
+  vorher). Prüfungen sind im Stundenplan markiert, und „Demnächst“ steht auf der Startseite.
 - **Demo-Modus**: eine erfundene Beispielschule (HTL, vier Klassen, 13 Lehrkräfte, Vertretungen
   und Entfälle jede Woche, Klassenlisten, Beispiel-Ankündigungen und Unterlagen). So lässt sich die
   App ganz ohne Untis-Zugang vorführen.
@@ -96,7 +104,7 @@ Untis-Sitzung selbst neu anmelden kann. Sie erreichen nie das Frontend und stehe
 | API-Dokumentation (Swagger UI) | – | http://localhost:8081/api/docs |
 
 ```bash
-cd backend && mvn test        # 104 Tests: Untis-Client (WireMock), Cache, Auth, Stundenplan, Klassenräume, Dateien, Chats inkl. WebSocket …
+cd backend && mvn test        # 115 Tests: Untis-Client (WireMock), Cache, Auth, Stundenplan, Klassenräume, Dateien, Chats inkl. WebSocket, Kalender …
 ```
 
 ```bash

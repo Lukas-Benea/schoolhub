@@ -1,0 +1,95 @@
+<div class="backdrop" (click)="closed.emit()"></div>
+<form class="box" role="dialog" aria-modal="true" [attr.aria-label]="isEdit() ? 'Termin bearbeiten' : 'Termin eintragen'" (ngSubmit)="save()">
+  <header>
+    <h2>{{ isEdit() ? 'Termin bearbeiten' : 'Termin eintragen' }}</h2>
+    <button type="button" class="btn ghost icon" (click)="closed.emit()" aria-label="Schließen"><sh-icon name="close" /></button>
+  </header>
+
+  <div class="body">
+    @if (canClass() && !isEdit()) {
+      <div class="segmented" role="radiogroup" aria-label="Wer sieht den Termin?">
+        <button type="button" role="radio" [attr.aria-checked]="model.scope === 'CLASS'" (click)="setScope('CLASS')">
+          <sh-icon name="users" [size]="16" /> Für die Klasse
+        </button>
+        <button type="button" role="radio" [attr.aria-checked]="model.scope === 'PRIVATE'" (click)="setScope('PRIVATE')">
+          <sh-icon name="lock" [size]="16" /> Nur für mich
+        </button>
+      </div>
+    } @else if (model.scope === 'PRIVATE') {
+      <p class="scope-note"><sh-icon name="lock" [size]="16" /> Privater Termin, nur du siehst ihn.</p>
+    }
+
+    @if (model.scope === 'CLASS') {
+      <div class="field">
+        <label for="ev-class">Klasse</label>
+        <select id="ev-class" name="classroomId" [(ngModel)]="model.classroomId" [disabled]="isEdit()">
+          @for (c of options().classrooms; track c.id) {
+            <option [ngValue]="c.id">{{ c.name }}</option>
+          }
+        </select>
+      </div>
+    }
+
+    <div class="field">
+      <span class="label" id="ev-kind">Art</span>
+      <div class="kinds" role="radiogroup" aria-labelledby="ev-kind">
+        @for (k of kindList; track k) {
+          <button type="button" role="radio" [attr.aria-checked]="model.kind === k" (click)="setKind(k)"
+            [style.--k]="kinds[k].color" [style.--ks]="kinds[k].soft">{{ kinds[k].label }}</button>
+        }
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="ev-subject">Fach <small>(optional)</small></label>
+        <select id="ev-subject" name="subjectCode" [(ngModel)]="model.subjectCode" (ngModelChange)="onSubject()">
+          <option [ngValue]="null">Kein Fach</option>
+          @for (s of options().subjects; track s.value) {
+            <option [ngValue]="s.value">{{ s.value }}, {{ s.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="ev-date">Datum</label>
+        <input id="ev-date" name="date" type="date" [(ngModel)]="model.date" required />
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="ev-title">Titel</label>
+      <input id="ev-title" name="title" [(ngModel)]="model.title" (input)="onTitle()" maxlength="120" required
+        placeholder="z. B. Schularbeit AM" autocomplete="off" />
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="ev-start">Beginn <small>(optional)</small></label>
+        <input id="ev-start" name="startTime" type="time" [(ngModel)]="model.startTime" />
+      </div>
+      <div class="field">
+        <label for="ev-end">Ende <small>(optional)</small></label>
+        <input id="ev-end" name="endTime" type="time" [(ngModel)]="model.endTime" [disabled]="!model.startTime" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="ev-desc">Beschreibung <small>(optional)</small></label>
+      <textarea id="ev-desc" name="description" [(ngModel)]="model.description" maxlength="2000" rows="3"
+        placeholder="Stoff, Hilfsmittel, Abgabeform …"></textarea>
+    </div>
+
+    @if (model.scope === 'CLASS') {
+      <p class="hint">Alle in der Klasse sehen den Termin. Lehrkräfte der Klasse können ihn ebenfalls ändern.</p>
+    }
+
+    @if (error()) {
+      <p class="alert" role="alert">{{ error() }}</p>
+    }
+  </div>
+
+  <footer>
+    <button type="button" class="btn" (click)="closed.emit()">Abbrechen</button>
+    <button type="submit" class="btn primary" [disabled]="busy()">{{ isEdit() ? 'Speichern' : 'Eintragen' }}</button>
+  </footer>
+</form>

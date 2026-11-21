@@ -48,12 +48,15 @@ Legende: ⬜ offen · 🟨 in Arbeit · ✅ fertig
 - [x] Dateianhänge (Bilder als Vorschau im Verlauf), eigene Nachrichten löschen, Nachrichten-Suche über alle eigenen Chats
 - [x] Automatisches Wiederverbinden mit Nachladen verpasster Nachrichten
 
-## Stufe 4 – Prüfungskalender & Termine ⬜
+## Stufe 4 – Prüfungskalender & Termine ✅
 
-- [ ] Kalender pro Klasse: Schularbeiten, Tests, Abgaben (anlegen: Lehrkräfte + Klassensprecher:innen)
-- [ ] Private Termine
-- [ ] Erinnerungen frei einstellbar (z. B. 7 / 3 / 1 Tage vorher)
-- [ ] Monats-, Wochen- und Listenansicht; Prüfungen im Stundenplan markiert
+- [x] Kalender pro Klasse: Schularbeiten, Tests, Abgaben, Termine (anlegen: Lehrkräfte + Klassensprecher:innen; ändern: wer eingetragen hat + Lehrkräfte der Klasse)
+- [x] Private Termine (nur für einen selbst sichtbar)
+- [x] Prüfungen aus dem Untis-Stundenplan erscheinen automatisch (ohne Doppelte, wenn die Klasse sie selbst einträgt)
+- [x] Erinnerungen frei einstellbar: Standard in den Einstellungen (z. B. 7 / 3 / 1 Tage vorher), pro Termin änderbar
+  - Bis Stufe 7 (Web-Push) erscheinen fällige Erinnerungen auf der „Heute“-Seite
+- [x] Monats-, Wochen- und Listenansicht, Filter nach Art; Prüfungen im Stundenplan markiert
+- [x] „Demnächst“ auf der Startseite; am Handy neue „Mehr“-Seite für Klassen, Suche und Einstellungen
 
 ## Stufe 5 – Abwesenheiten & Entschuldigungen ⬜
 

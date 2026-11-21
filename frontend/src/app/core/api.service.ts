@@ -2,7 +2,7 @@ import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AdminStatus, AnnouncementPage, AuthConfig, ChatMessage, ChatSearchHit, ChatSummary, Contact, MessagePage, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
+  AdminStatus, AnnouncementPage, AuthConfig, CalendarEvent, CalendarOptions, CalendarResponse, EventInput, UpcomingEvent, ChatMessage, ChatSearchHit, ChatSummary, Contact, MessagePage, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
   FolderEntry, Member, LoginResponse, LoginType, RefreshResponse, SearchHit, Settings,
   TimetableMeta, TimetableResponse, TodayResponse, User,
 } from './api.types';
@@ -217,5 +217,35 @@ export class Api {
 
   chatFileBlob(id: number) {
     return this.http.get(`/api/chat-files/${id}/content`, { responseType: 'blob' });
+  }
+
+  // ── Kalender ──────────────────────────────────────────────
+
+  calendar(from: string, to: string) {
+    return this.http.get<CalendarResponse>('/api/calendar', { params: { from, to } });
+  }
+
+  upcomingEvents(days = 21) {
+    return this.http.get<UpcomingEvent[]>('/api/calendar/upcoming', { params: { days } });
+  }
+
+  calendarOptions() {
+    return this.http.get<CalendarOptions>('/api/calendar/options');
+  }
+
+  createEvent(input: EventInput) {
+    return this.http.post<CalendarEvent>('/api/calendar/events', input);
+  }
+
+  updateEvent(id: number, input: EventInput) {
+    return this.http.put<CalendarEvent>(`/api/calendar/events/${id}`, input);
+  }
+
+  deleteEvent(id: number) {
+    return this.http.delete<void>(`/api/calendar/events/${id}`);
+  }
+
+  setEventReminders(id: number, days: number[] | null) {
+    return this.http.put<CalendarEvent>(`/api/calendar/events/${id}/reminders`, { days });
   }
 }

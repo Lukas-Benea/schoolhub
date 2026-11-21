@@ -61,6 +61,8 @@ export class CommandPalette {
     const list: Entry[] = [
       { id: 'p-heute', group: 'Seiten', icon: 'today', title: 'Heute', detail: 'Dein Tag auf einen Blick', run: go('/heute') },
       { id: 'p-plan', group: 'Seiten', icon: 'timetable', title: 'Stundenplan', detail: 'Wochen- und Tagesansicht', run: go('/stundenplan') },
+      { id: 'p-kalender', group: 'Seiten', icon: 'calendar', title: 'Kalender', detail: 'Schularbeiten, Tests, Abgaben, Termine', run: go('/kalender') },
+      { id: 'a-termin', group: 'Aktionen', icon: 'plus', title: 'Termin eintragen', detail: 'Prüfung, Abgabe oder privater Termin', run: () => this.navigate(['/kalender'], { neu: '1' }) },
       { id: 'p-klassen', group: 'Seiten', icon: 'users', title: 'Klassen', detail: 'Ankündigungen, Dateien, Mitglieder', run: go('/klassen') },
       ...(this.auth.isAdmin() ? [] : [{ id: 'p-chats', group: 'Seiten', icon: 'message', title: 'Chats', detail: 'Klassenchat und Einzelchats', run: go('/chats') }]),
       { id: 'p-settings', group: 'Seiten', icon: 'settings', title: 'Einstellungen', detail: 'Darstellung, Fachfarben, Konto', run: go('/einstellungen') },

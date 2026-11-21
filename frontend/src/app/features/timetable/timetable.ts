@@ -7,6 +7,8 @@ import { errorMessage } from '../../core/errors';
 import { Icon } from '../../shared/icon';
 import { roomLine, teacherLine } from '../../shared/lesson-format';
 import { LessonSheet } from './lesson-sheet';
+import { KIND_STYLE } from '../../shared/event-kinds';
+import { EventKind } from '../../core/api.types';
 
 type View = 'WEEK' | 'DAY';
 
@@ -55,6 +57,7 @@ export class TimetablePage {
 
   protected readonly hm = hm;
   protected readonly today = todayIso();
+  protected readonly kinds = KIND_STYLE;
   protected readonly fmt = fmt;
   protected readonly teacherLine = teacherLine;
   protected readonly roomLine = roomLine;
@@ -222,6 +225,12 @@ export class TimetablePage {
 
   protected hasNote(p: Placed): boolean {
     return p.lessons.some((l) => !!l.note);
+  }
+
+  /** Klassentermin (Schularbeit, Test, Abgabe) an einer der Stunden des Blocks. */
+  protected eventOf(p: Placed): { title: string; kind: EventKind } | null {
+    const l = p.lessons.find((x) => x.eventTitle && x.eventKind);
+    return l ? { title: l.eventTitle!, kind: l.eventKind! } : null;
   }
 
   protected endOf(p: Placed): string {

@@ -27,6 +27,8 @@ function lesson(unit: string, subject: string, status: Lesson['status'] = 'NORMA
     info: null,
     color: '#000000',
     note: null,
+    eventTitle: null,
+    eventKind: null,
   };
 }
 

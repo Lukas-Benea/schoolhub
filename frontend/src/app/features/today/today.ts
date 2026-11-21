@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { FeedItem, Lesson, TodayResponse } from '../../core/api.types';
+import { FeedItem, Lesson, TodayResponse, UpcomingEvent } from '../../core/api.types';
+import { KIND_STYLE, untilText } from '../../shared/event-kinds';
 import { AuthService } from '../../core/auth.service';
 import { addDays, fmt, hm, minutesOf, relativeMinutes, relativeTime, todayIso } from '../../core/dates';
 import { errorMessage } from '../../core/errors';
@@ -32,6 +33,11 @@ export class TodayPage {
 
   protected readonly data = signal<TodayResponse | null>(null);
   protected readonly feed = signal<FeedItem[]>([]);
+  protected readonly upcoming = signal<UpcomingEvent[]>([]);
+  protected readonly kinds = KIND_STYLE;
+  protected readonly until = untilText;
+  /** Termine, an die heute erinnert wird (laut eigenen Erinnerungs-Einstellungen). */
+  protected readonly reminders = computed(() => this.upcoming().filter((u) => u.remindToday && u.daysUntil > 0));
   protected readonly rel = relativeTime;
   protected readonly error = signal<string | null>(null);
   /** Minuten seit Mitternacht, alle 30 s aktualisiert – treibt die "Jetzt"-Linie. */
@@ -142,6 +148,7 @@ export class TodayPage {
   });
 
   protected load(): void {
+    this.api.upcomingEvents(14).subscribe({ next: (u) => this.upcoming.set(u), error: () => this.upcoming.set([]) });
     this.api.classroomFeed(4).subscribe({ next: (f) => this.feed.set(f), error: () => this.feed.set([]) });
     this.api.today().subscribe({
       next: (d) => {

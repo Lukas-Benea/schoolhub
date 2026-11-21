@@ -1,0 +1,139 @@
+<header class="toolbar">
+  <div class="title">
+    <h1>Kalender</h1>
+    <p>{{ title() }}</p>
+  </div>
+  <div class="controls">
+    @if (view() !== 'LIST') {
+      <div class="nav-group">
+        <button type="button" class="btn icon" (click)="step(-1)" [attr.aria-label]="view() === 'WEEK' ? 'Vorherige Woche' : 'Vorheriger Monat'"><sh-icon name="left" /></button>
+        <button type="button" class="btn" (click)="goToday()">Heute</button>
+        <button type="button" class="btn icon" (click)="step(1)" [attr.aria-label]="view() === 'WEEK' ? 'Nächste Woche' : 'Nächster Monat'"><sh-icon name="right" /></button>
+      </div>
+    }
+    <div class="segmented" role="group" aria-label="Ansicht">
+      <button type="button" [attr.aria-pressed]="view() === 'MONTH'" (click)="setView('MONTH')">Monat</button>
+      <button type="button" [attr.aria-pressed]="view() === 'WEEK'" (click)="setView('WEEK')">Woche</button>
+      <button type="button" [attr.aria-pressed]="view() === 'LIST'" (click)="setView('LIST')">Liste</button>
+    </div>
+    <button type="button" class="btn primary" (click)="openEditor(null, selected())">
+      <sh-icon name="plus" [size]="18" /> Termin
+    </button>
+  </div>
+</header>
+
+<div class="filters" role="group" aria-label="Filter">
+  @for (f of filters; track f.key) {
+    <button type="button" [attr.aria-pressed]="!hidden().has(f.key)" (click)="toggleFilter(f.key)"
+      [style.--k]="f.key === 'PRIVATE' ? 'var(--ink-2)' : color(f.key)">
+      <i></i>{{ f.label }}
+    </button>
+  }
+  @if (!untis()) { <span class="note">Prüfungen aus Untis sind gerade nicht verfügbar.</span> }
+</div>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }} <button type="button" class="btn small" (click)="retry()">Erneut laden</button></p>
+}
+
+<ng-template #pill let-e>
+  <button type="button" class="pill" [class.private]="e.scope === 'PRIVATE'" [class.untis]="e.source === 'UNTIS'"
+    [style.--k]="color(e.kind)" [style.--ks]="soft(e.kind)" (click)="$event.stopPropagation(); detail.set(e)"
+    [attr.aria-label]="e.kindLabel + ': ' + e.title">
+    @if (e.startTime) { <span class="t">{{ hm(e.startTime) }}</span> }
+    <span class="name">{{ e.title }}</span>
+  </button>
+</ng-template>
+
+@switch (view()) {
+  @case ('MONTH') {
+    <div class="month-wrap" [class.busy]="loading()">
+      <div class="month" role="grid" aria-label="Monatsansicht">
+        @for (w of weekdays; track w) { <div class="wd" role="columnheader">{{ w }}</div> }
+        @for (c of cells(); track c.date) {
+          <div class="cell" role="gridcell" [class.out]="!c.inMonth" [class.today]="c.isToday" [class.sel]="c.date === selected()"
+            (click)="select(c.date)" (dblclick)="openEditor(null, c.date)" [attr.aria-selected]="c.date === selected()" tabindex="0"
+            (keydown.enter)="select(c.date)">
+            <span class="num">{{ +c.date.slice(8) }}</span>
+            <div class="pills">
+              @for (e of c.events.slice(0, 3); track e.key) {
+                <ng-container *ngTemplateOutlet="pill; context: { $implicit: e }" />
+              }
+              @if (c.events.length > 3) { <span class="more">+{{ c.events.length - 3 }} weitere</span> }
+            </div>
+            <div class="dots" aria-hidden="true">
+              @for (e of c.events.slice(0, 4); track e.key) { <i [style.background]="color(e.kind)"></i> }
+            </div>
+          </div>
+        }
+      </div>
+      <aside class="day-panel" aria-live="polite">
+        <header>
+          <h2>{{ selected() === today ? 'Heute' : fmt.weekday(selected()) }} <small>{{ fmt.dayMonth(selected()) }}</small></h2>
+          <button type="button" class="btn ghost icon small" (click)="openEditor(null, selected())" aria-label="Termin an diesem Tag eintragen"><sh-icon name="plus" [size]="16" /></button>
+        </header>
+        @for (e of selectedEvents(); track e.key) {
+          <button type="button" class="agenda-item" [style.--k]="color(e.kind)" (click)="detail.set(e)">
+            <span class="kind">{{ e.kindLabel }}@if (e.scope === 'PRIVATE') {, privat}@if (e.source === 'UNTIS') {, Untis}</span>
+            <strong>{{ e.title }}</strong>
+            <small>{{ timeOf(e) || 'ganztägig' }}@if (e.classroomName) {, {{ e.classroomName }}}</small>
+          </button>
+        } @empty {
+          <p class="empty">Nichts eingetragen.</p>
+        }
+      </aside>
+    </div>
+  }
+  @case ('WEEK') {
+    <div class="week" [class.busy]="loading()">
+      @for (c of cells(); track c.date) {
+        <section class="wday" [class.today]="c.isToday">
+          <header>
+            <strong>{{ fmt.weekdayShort(c.date) }}</strong>
+            <span>{{ fmt.dayMonthShort(c.date) }}</span>
+            <button type="button" class="btn ghost icon small" (click)="openEditor(null, c.date)" [attr.aria-label]="'Termin am ' + fmt.long(c.date)"><sh-icon name="plus" [size]="14" /></button>
+          </header>
+          @for (e of c.events; track e.key) {
+            <button type="button" class="agenda-item" [style.--k]="color(e.kind)" (click)="detail.set(e)">
+              <span class="kind">{{ e.kindLabel }}@if (e.scope === 'PRIVATE') {, privat}</span>
+              <strong>{{ e.title }}</strong>
+              @if (timeOf(e)) { <small>{{ timeOf(e) }}</small> }
+            </button>
+          }
+        </section>
+      }
+    </div>
+  }
+  @case ('LIST') {
+    <div class="list" [class.busy]="loading()">
+      @for (g of listGroups(); track g.date) {
+        <section class="lday">
+          <header>
+            <span class="rel" [class.soon]="g.days <= 3">{{ until(g.days) }}</span>
+            <span>{{ fmt.long(g.date) }}</span>
+          </header>
+          @for (e of g.events; track e.key) {
+            <button type="button" class="agenda-item wide" [style.--k]="color(e.kind)" (click)="detail.set(e)">
+              <span class="kind">{{ e.kindLabel }}@if (e.scope === 'PRIVATE') {, privat}@if (e.source === 'UNTIS') {, aus Untis}</span>
+              <strong>{{ e.title }}</strong>
+              <small>{{ timeOf(e) || 'ganztägig' }}@if (e.classroomName) {, {{ e.classroomName }}}@if (e.description) {. {{ e.description }}}</small>
+            </button>
+          }
+        </section>
+      } @empty {
+        @if (!error() && !loading()) {
+          <p class="empty">In den nächsten drei Monaten ist nichts eingetragen.</p>
+        }
+      }
+    </div>
+  }
+}
+
+@if (editor(); as ed) {
+  @if (options(); as o) {
+    <sh-event-editor [options]="o" [event]="ed.event" [date]="ed.date" (closed)="closeEditor()" (saved)="onSaved($event)" />
+  }
+}
+@if (detail(); as d) {
+  <sh-event-sheet [event]="d" (closed)="detail.set(null)" (edit)="editFromSheet($event)" (changed)="onChanged($event)" />
+}

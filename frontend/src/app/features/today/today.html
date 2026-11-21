@@ -100,6 +100,18 @@
           </article>
         }
 
+        @if (reminders().length) {
+          <section class="reminders" aria-label="Erinnerungen">
+            @for (r of reminders(); track r.event.key) {
+              <a class="reminder" routerLink="/kalender" [queryParams]="{ datum: r.event.date }" [style.--k]="kinds[r.event.kind].color" [style.--ks]="kinds[r.event.kind].soft">
+                <sh-icon name="bell" [size]="18" />
+                <span><strong>{{ until(r.daysUntil) }}: {{ r.event.title }}</strong>
+                  <small>{{ fmt.long(r.event.date) }}</small></span>
+              </a>
+            }
+          </section>
+        }
+
         <section class="changes">
           <h2>Änderungen</h2>
           @for (c of d.changes; track c.key) {
@@ -116,6 +128,18 @@
             </a>
           } @empty {
             <p class="none">Keine Vertretungen oder Entfälle. Alles nach Plan.</p>
+          }
+        </section>
+
+        <section class="upcoming">
+          <h2>Demnächst <a routerLink="/kalender" [queryParams]="{}">Kalender</a></h2>
+          @for (u of upcoming().slice(0, 5); track u.event.key) {
+            <a class="up-row" routerLink="/kalender" [queryParams]="{ datum: u.event.date }" [style.--k]="kinds[u.event.kind].color">
+              <span class="when"><strong>{{ until(u.daysUntil) }}</strong><small>{{ fmt.weekday(u.event.date).slice(0, 2) }}, {{ fmt.dayMonthShort(u.event.date) }}</small></span>
+              <span class="what"><strong>{{ u.event.title }}</strong><small>{{ u.event.kindLabel }}@if (u.event.scope === 'PRIVATE') {, privat}</small></span>
+            </a>
+          } @empty {
+            <p class="none">Keine Prüfungen oder Termine in den nächsten zwei Wochen.</p>
           }
         </section>
 
