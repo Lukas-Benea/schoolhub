@@ -168,7 +168,7 @@ Fremde Klassenräume antworten mit **404** (nicht 403), damit ihre IDs nicht err
 | WS | `/ws/chat?ticket=…` | Live-Ereignisse |
 
 ### Später (Auszug)
-`/api/chats/**` + `ws /ws/chat` · `/api/calendar/**` · `/api/absences/**` · `/api/moodle/**` · `/api/push/**` · `/api/tools/**` · `/api/ical/{token}.ics`
+`/api/calendar/**` · `/api/absences/**` · `/api/moodle/**` · `/api/push/**` · `/api/tools/**` · `/api/ical/{token}.ics`
 
 ## Klassenräume (Stufe 2)
 
