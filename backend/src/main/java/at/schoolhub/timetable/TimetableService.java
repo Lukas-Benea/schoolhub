@@ -1,0 +1,174 @@
+package at.schoolhub.timetable;
+
+import at.schoolhub.common.ApiException;
+import at.schoolhub.common.TimeProvider;
+import at.schoolhub.timetable.TimetableDtos.Lesson;
+import at.schoolhub.timetable.TimetableDtos.MetaElement;
+import at.schoolhub.timetable.TimetableDtos.MetaSubject;
+import at.schoolhub.timetable.TimetableDtos.MetaUnit;
+import at.schoolhub.timetable.TimetableDtos.RefreshResponse;
+import at.schoolhub.timetable.TimetableDtos.TimetableMeta;
+import at.schoolhub.timetable.TimetableDtos.TimetableResponse;
+import at.schoolhub.untis.UntisCache;
+import at.schoolhub.untis.UntisCache.Cached;
+import at.schoolhub.untis.UntisCredentialService;
+import at.schoolhub.untis.UntisGatewaySelector;
+import at.schoolhub.untis.UntisModels.MasterData;
+import at.schoolhub.untis.UntisModels.Subject;
+import at.schoolhub.untis.UntisModels.UntisLogin;
+import at.schoolhub.untis.UntisModels.UntisPeriod;
+import com.fasterxml.jackson.core.type.TypeReference;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** Holt Stundenpläne (über den Cache), wandelt sie um und ergänzt persönliche Farben und Notizen. */
+@ApplicationScoped
+public class TimetableService {
+
+    static final int MAX_RANGE_DAYS = 42;
+    private static final TypeReference<List<UntisPeriod>> PERIODS = new TypeReference<>() {
+    };
+    private static final TypeReference<MasterData> MASTER = new TypeReference<>() {
+    };
+
+    @Inject
+    UntisGatewaySelector untis;
+    @Inject
+    UntisCache cache;
+    @Inject
+    UntisCredentialService credentials;
+    @Inject
+    TimeProvider time;
+
+    public TimetableResponse timetable(Long userId, LocalDate from, LocalDate to) {
+        if (to.isBefore(from)) {
+            throw ApiException.badRequest("RANGE", "'to' liegt vor 'from'.");
+        }
+        if (ChronoUnit.DAYS.between(from, to) > MAX_RANGE_DAYS) {
+            throw ApiException.badRequest("RANGE", "Höchstens " + MAX_RANGE_DAYS + " Tage auf einmal.");
+        }
+        UntisLogin login = credentials.load(userId);
+        MasterData master = masterData(userId, login).value();
+
+        List<UntisPeriod> periods = new ArrayList<>();
+        Instant oldest = null;
+        boolean stale = false;
+        for (LocalDate monday = mondayOf(from); !monday.isAfter(to); monday = monday.plusWeeks(1)) {
+            Cached<List<UntisPeriod>> week = week(userId, login, monday);
+            periods.addAll(week.value());
+            stale |= week.stale();
+            oldest = oldest == null || week.fetchedAt().isBefore(oldest) ? week.fetchedAt() : oldest;
+        }
+
+        List<Lesson> lessons = periods.stream()
+                .filter(p -> !p.date().isBefore(from) && !p.date().isAfter(to))
+                .map(p -> TimetableMapper.toLesson(p, master.timegrid()))
+                .sorted(Comparator.comparing(Lesson::date).thenComparing(Lesson::start).thenComparing(l -> l.subject().code()))
+                .toList();
+        lessons = personalize(userId, lessons, master);
+        Instant fetched = oldest != null ? oldest : time.now();
+        return new TimetableResponse(from, to, lessons, fetched, fetched.plus(cache.timetableTtl()), stale,
+                untis.get().sourceName());
+    }
+
+    /** "Aktualisieren"-Knopf: lädt neu, aber nie öfter als alle 15 Minuten. */
+    public RefreshResponse refresh(Long userId, LocalDate anyDayOfWeek) {
+        LocalDate monday = mondayOf(anyDayOfWeek);
+        Optional<Instant> last = cache.fetchedAt(userId, weekKey(monday));
+        Instant now = time.now();
+        if (last.isPresent() && last.get().plus(cache.timetableTtl()).isAfter(now)) {
+            Instant next = last.get().plus(cache.timetableTtl());
+            long minutes = Math.max(1, ChronoUnit.MINUTES.between(now, next) + 1);
+            return new RefreshResponse(false, last.get(), next,
+                    "Die Daten sind aktuell. Neu laden ist in " + minutes + " Min. wieder möglich.");
+        }
+        Cached<List<UntisPeriod>> week = week(userId, credentials.load(userId), monday);
+        return new RefreshResponse(!week.fromCache(), week.fetchedAt(), week.fetchedAt().plus(cache.timetableTtl()),
+                week.stale() ? "Untis ist gerade nicht erreichbar – zeige letzten Stand." : "Stundenplan aktualisiert.");
+    }
+
+    public TimetableMeta meta(Long userId) {
+        UntisLogin login = credentials.load(userId);
+        MasterData master = masterData(userId, login).value();
+        Map<String, String> custom = QuarkusTransaction.requiringNew().call(() -> SubjectStyle.colorsOf(userId));
+
+        // Für Schülerkonten fehlen oft Lehrer/Räume → aus den Stunden der aktuellen Woche ergänzen
+        List<MetaElement> teachers = master.teachers().stream().map(t -> new MetaElement(t.name(), t.longName())).toList();
+        List<MetaElement> rooms = master.rooms().stream().map(r -> new MetaElement(r.name(), r.longName())).toList();
+        if (teachers.isEmpty() || rooms.isEmpty()) {
+            List<UntisPeriod> current = week(userId, login, mondayOf(time.today())).value();
+            if (teachers.isEmpty()) teachers = distinct(current.stream().flatMap(p -> p.teachers().stream())
+                    .map(r -> new MetaElement(r.name(), r.longName())).toList());
+            if (rooms.isEmpty()) rooms = distinct(current.stream().flatMap(p -> p.rooms().stream())
+                    .map(r -> new MetaElement(r.name(), r.longName())).toList());
+        }
+
+        List<MetaSubject> subjects = master.subjects().stream()
+                .map(s -> new MetaSubject(s.name(), s.longName(), colorFor(s.name(), custom, master),
+                        custom.containsKey(s.name())))
+                .sorted(Comparator.comparing(MetaSubject::code))
+                .toList();
+        return new TimetableMeta(subjects, teachers, rooms,
+                master.klassen().stream().map(k -> new MetaElement(k.name(), k.longName())).toList(),
+                master.timegrid().stream().map(u -> new MetaUnit(u.name(), u.start(), u.end())).toList(),
+                untis.get().sourceName());
+    }
+
+    // ── intern ────────────────────────────────────────────────
+
+    Cached<List<UntisPeriod>> week(Long userId, UntisLogin login, LocalDate monday) {
+        return cache.get(userId, weekKey(monday), cache.timetableTtl(), PERIODS,
+                () -> untis.get().timetable(login, monday, monday.plusDays(6)));
+    }
+
+    Cached<MasterData> masterData(Long userId, UntisLogin login) {
+        return cache.get(userId, "master", cache.masterDataTtl(), MASTER, () -> untis.get().masterData(login));
+    }
+
+    private List<Lesson> personalize(Long userId, List<Lesson> lessons, MasterData master) {
+        record Personal(Map<String, String> colors, Map<String, String> notes) {
+        }
+        Personal personal = QuarkusTransaction.requiringNew().call(() -> new Personal(
+                SubjectStyle.colorsOf(userId),
+                LessonNote.notesFor(userId, lessons.stream().map(Lesson::key).collect(Collectors.toSet()))));
+        return lessons.stream()
+                .map(l -> l.withPersonal(colorFor(l.subject().code(), personal.colors(), master), personal.notes().get(l.key())))
+                .toList();
+    }
+
+    static String colorFor(String code, Map<String, String> custom, MasterData master) {
+        if (custom.containsKey(code)) return custom.get(code);
+        return master.subjects().stream().filter(s -> s.name().equals(code)).map(Subject::backColor)
+                .filter(SubjectColors::isValid).findFirst()
+                .orElseGet(() -> SubjectColors.fallback(code));
+    }
+
+    static String weekKey(LocalDate monday) {
+        return "timetable:" + monday;
+    }
+
+    static LocalDate mondayOf(LocalDate date) {
+        return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    }
+
+    private static List<MetaElement> distinct(List<MetaElement> list) {
+        return new ArrayList<>(list.stream()
+                .collect(Collectors.toMap(MetaElement::code, Function.identity(), (a, b) -> a, LinkedHashMap::new))
+                .values());
+    }
+}
