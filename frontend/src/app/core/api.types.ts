@@ -159,3 +159,135 @@ export interface ApiError {
   code: string;
   message: string;
 }
+
+// ── Klassenräume (Stufe 2) ──────────────────────────────────
+
+export type ClassRole = 'TEACHER' | 'CLASS_REP' | 'STUDENT';
+
+export interface ClassroomSummary {
+  id: number;
+  name: string;
+  longName: string | null;
+  myRole: ClassRole | 'ADMIN';
+  memberCount: number;
+  teacherCount: number;
+  headTeacher: string | null;
+  unreadCount: number;
+  latest: { id: number; authorName: string; excerpt: string; createdAt: string } | null;
+}
+
+export interface ClassroomPerms {
+  canPost: boolean;
+  canModerate: boolean;
+  canManageFolders: boolean;
+}
+
+export interface ClassroomDetail {
+  id: number;
+  name: string;
+  longName: string | null;
+  school: string;
+  myRole: ClassRole | 'ADMIN';
+  myRoleLabel: string;
+  perms: ClassroomPerms;
+  studentCount: number;
+  teacherCount: number;
+  fileCount: number;
+  headTeacher: string | null;
+}
+
+export interface Member {
+  userId: number;
+  displayName: string;
+  role: ClassRole;
+  roleLabel: string;
+  head: boolean;
+  registered: boolean;
+  me: boolean;
+}
+
+export interface Person {
+  id: number;
+  name: string;
+  role: string | null;
+}
+
+export interface Attachment {
+  id: number;
+  name: string;
+  contentType: string;
+  size: number;
+  previewable: boolean;
+}
+
+export interface AnnouncementComment {
+  id: number;
+  author: Person;
+  body: string;
+  createdAt: string;
+  canDelete: boolean;
+}
+
+export interface Announcement {
+  id: number;
+  author: Person;
+  body: string;
+  pinned: boolean;
+  createdAt: string;
+  editedAt: string | null;
+  unread: boolean;
+  attachments: Attachment[];
+  comments: AnnouncementComment[];
+  canEdit: boolean;
+  canDelete: boolean;
+  canPin: boolean;
+}
+
+export interface AnnouncementPage {
+  pinned: Announcement[];
+  items: Announcement[];
+  nextBefore: number | null;
+}
+
+export interface FeedItem {
+  id: number;
+  classroomId: number;
+  classroomName: string;
+  author: Person;
+  excerpt: string;
+  createdAt: string;
+  unread: boolean;
+  attachmentCount: number;
+  commentCount: number;
+}
+
+export interface FolderEntry {
+  id: number;
+  name: string;
+  fileCount: number;
+  canDelete: boolean;
+}
+
+export interface FileEntry {
+  id: number;
+  name: string;
+  contentType: string;
+  size: number;
+  uploaderName: string;
+  createdAt: string;
+  previewable: boolean;
+  canDelete: boolean;
+  announcementId: number | null;
+}
+
+export interface FileListing {
+  folderId: number | null;
+  view: 'folder' | 'attachments';
+  path: { id: number | null; name: string }[];
+  folders: FolderEntry[];
+  files: FileEntry[];
+  attachmentCount: number;
+  canUpload: boolean;
+  canManageFolders: boolean;
+  maxBytes: number;
+}

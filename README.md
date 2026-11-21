@@ -4,17 +4,18 @@
 Klassenkommunikation (wie Teams) und Abgaben (wie Moodle) in einer App: am Desktop und am Handy,
 hell und dunkel.
 
-> Status: **Stufe 1 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite und Stundenplan.
+> Status: **Stufe 2 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite, Stundenplan
+> und Klassenräume mit Ankündigungen und Dateien.
 > Was noch kommt, steht in der [Roadmap](ROADMAP.md).
 
 <!-- Screenshots: Bilder in docs/screenshots/ ablegen, dann die Platzhalter ersetzen -->
-| Heute | Stundenplan | Handy |
-|---|---|---|
-| ![Heute-Startseite](docs/screenshots/heute.png) | ![Wochenansicht](docs/screenshots/stundenplan.png) | ![Tagesansicht am Handy](docs/screenshots/mobil.png) |
+| Heute | Stundenplan | Klassenraum | Handy |
+|---|---|---|---|
+| ![Heute-Startseite](docs/screenshots/heute.png) | ![Wochenansicht](docs/screenshots/stundenplan.png) | ![Klassenraum](docs/screenshots/klassenraum.png) | ![Tagesansicht am Handy](docs/screenshots/mobil.png) |
 
 ---
 
-## Funktionen (Stufe 1)
+## Funktionen
 
 - **Anmelden mit WebUntis**: mit Benutzername und Passwort oder mit dem **Untis-Secret**
   (für Schulen mit Microsoft-Login). Die Rolle (Schüler:in oder Lehrkraft) kommt automatisch aus Untis.
@@ -27,8 +28,13 @@ hell und dunkel.
 - **Anpassbar**: eigene Farben pro Fach und private Notizen zu jeder einzelnen Stunde.
 - **Navigation**: Seitenleiste am Desktop, Leiste unten am Handy und eine Befehlspalette mit
   <kbd>⌘</kbd>/<kbd>Strg</kbd> + <kbd>K</kbd> für Fächer, Lehrkräfte, Räume und Befehle.
-- **Demo-Modus**: eine erfundene Beispielschule (HTL, Klasse 4BHITM, 13 Lehrkräfte, Vertretungen
-  und Entfälle jede Woche). So lässt sich die App ganz ohne Untis-Zugang vorführen.
+- **Klassenräume**: entstehen automatisch aus den Untis-Klassen. Darin gibt es Ankündigungen mit
+  Anhängen, Kommentaren und angepinnten Beiträgen, eine Dateiablage mit Ordnern, Drag & Drop und
+  Vorschau (PDF, Bilder, Text) sowie eine Mitgliederliste. Lehrkräfte ernennen Klassensprecher:innen,
+  die dann ebenfalls posten dürfen. Neues ist in der Navigation und auf der Startseite markiert.
+- **Demo-Modus**: eine erfundene Beispielschule (HTL, vier Klassen, 13 Lehrkräfte, Vertretungen
+  und Entfälle jede Woche, Klassenlisten, Beispiel-Ankündigungen und Unterlagen). So lässt sich die
+  App ganz ohne Untis-Zugang vorführen.
 - **Schonend zu Untis**: Antworten werden in PostgreSQL zwischengespeichert. Untis wird pro
   Benutzer höchstens alle 15 Minuten gefragt. Ist Untis nicht erreichbar, zeigt die App den
   letzten bekannten Stand.
@@ -53,7 +59,8 @@ Dann im Browser http://localhost:8080 öffnen und einen der Demo-Zugänge anklic
 | Demo-Zugang | Benutzername | Passwort | Untis-Secret |
 |---|---|---|---|
 | Schülerin (4BHITM) | `schueler` | `demo` | `JBSWY3DPEHPK3PXP` |
-| Lehrer | `lehrer` | `demo` | `JBSWY3DPEHPK3PXP` |
+| Klassensprecher (4BHITM) | `schueler2` | `demo` | `JBSWY3DPEHPK3PXP` |
+| Lehrer und Klassenvorstand der 4BHITM | `lehrer` | `demo` | `JBSWY3DPEHPK3PXP` |
 | Admin | Wert von `ADMIN_USERNAME` | Wert von `ADMIN_PASSWORD` in `.env` | – |
 
 ## Mit der echten WebUntis-Anbindung
@@ -86,7 +93,7 @@ Untis-Sitzung selbst neu anmelden kann. Sie erreichen nie das Frontend und stehe
 | API-Dokumentation (Swagger UI) | – | http://localhost:8081/api/docs |
 
 ```bash
-cd backend && mvn test        # 61 Tests: Untis-Client (WireMock), Cache, Auth, Stundenplan, Heute …
+cd backend && mvn test        # 88 Tests: Untis-Client (WireMock), Cache, Auth, Stundenplan, Klassenräume, Dateien …
 ```
 
 ```bash
@@ -97,7 +104,7 @@ cd frontend && npx ng test --watch=false
 
 ```
 Browser / Handy ──► nginx (frontend) ──/api──► Quarkus (backend) ──► PostgreSQL
-                                                    │
+                                                    │        └──► Dateien (Volume)
                                                     └──► WebUntis JSON-RPC  (oder Mock)
 ```
 
@@ -128,5 +135,9 @@ schoolhub/
 ## Hinweise
 
 - Die Beispielschule und alle Namen im Demo-Modus sind erfunden.
+- Im echten Untis-Modus erscheinen Mitschüler:innen im Klassenraum erst, wenn sie sich einmal bei
+  SchoolHub angemeldet haben, denn Untis gibt Schülerkonten keine Klassenlisten heraus.
+- Hochgeladene Dateien liegen im Docker-Volume `files-data`. `docker compose down -v` löscht sie
+  zusammen mit der Datenbank.
 - SchoolHub ist ein privates Portfolio-Projekt und steht in keiner Verbindung zu Untis GmbH
   oder Moodle.

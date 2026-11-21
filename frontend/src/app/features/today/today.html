@@ -119,6 +119,27 @@
           }
         </section>
 
+        @if (feed().length) {
+          <section class="feed">
+            <h2>Neu in deinen Klassen</h2>
+            @for (f of feed(); track f.id) {
+              <a class="feed-row" [routerLink]="['/klassen', f.classroomId]" [class.unread]="f.unread">
+                <span class="feed-head">
+                  <strong>{{ f.author.name }}</strong>
+                  <small>{{ f.classroomName }}, {{ rel(f.createdAt) }}</small>
+                </span>
+                <span class="excerpt">{{ f.excerpt }}</span>
+                @if (f.attachmentCount || f.commentCount) {
+                  <small class="counts">
+                    @if (f.attachmentCount) { <span><sh-icon name="paperclip" [size]="13" /> {{ f.attachmentCount }}</span> }
+                    @if (f.commentCount) { <span><sh-icon name="message" [size]="13" /> {{ f.commentCount }}</span> }
+                  </small>
+                }
+              </a>
+            }
+          </section>
+        }
+
         <p class="stamp">
           @if (d.stale) {
             <sh-icon name="alert" [size]="14" /> Untis ist gerade nicht erreichbar. Stand {{ fetchedLabel() }} Uhr.

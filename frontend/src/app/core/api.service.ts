@@ -1,8 +1,9 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AdminStatus, AuthConfig, LoginResponse, LoginType, RefreshResponse, SearchHit, Settings,
+  AdminStatus, AnnouncementPage, AuthConfig, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
+  FolderEntry, Member, LoginResponse, LoginType, RefreshResponse, SearchHit, Settings,
   TimetableMeta, TimetableResponse, TodayResponse, User,
 } from './api.types';
 
@@ -77,5 +78,94 @@ export class Api {
 
   adminStatus() {
     return this.http.get<AdminStatus>('/api/admin/status');
+  }
+
+  // ── Klassenräume ──────────────────────────────────────────
+
+  classrooms() {
+    return this.http.get<ClassroomSummary[]>('/api/classrooms');
+  }
+
+  classroomFeed(limit = 5) {
+    return this.http.get<FeedItem[]>('/api/classrooms/feed', { params: { limit } });
+  }
+
+  classroom(id: number) {
+    return this.http.get<ClassroomDetail>(`/api/classrooms/${id}`);
+  }
+
+  members(id: number) {
+    return this.http.get<Member[]>(`/api/classrooms/${id}/members`);
+  }
+
+  setMemberRole(id: number, userId: number, role: 'STUDENT' | 'CLASS_REP') {
+    return this.http.put<Member[]>(`/api/classrooms/${id}/members/${userId}/role`, { role });
+  }
+
+  markSeen(id: number) {
+    return this.http.post<void>(`/api/classrooms/${id}/seen`, {});
+  }
+
+  announcements(id: number, before?: number | null) {
+    const params: Record<string, string> = before ? { before: String(before) } : {};
+    return this.http.get<AnnouncementPage>(`/api/classrooms/${id}/announcements`, { params });
+  }
+
+  postAnnouncement(id: number, body: string, files: File[]): Observable<HttpEvent<{ id: number }>> {
+    const form = new FormData();
+    form.append('body', body);
+    files.forEach((f) => form.append('files', f, f.name));
+    return this.http.post<{ id: number }>(`/api/classrooms/${id}/announcements`, form, { reportProgress: true, observe: 'events' });
+  }
+
+  editAnnouncement(id: number, body: string) {
+    return this.http.put<void>(`/api/announcements/${id}`, { body });
+  }
+
+  deleteAnnouncement(id: number) {
+    return this.http.delete<void>(`/api/announcements/${id}`);
+  }
+
+  pinAnnouncement(id: number, pinned: boolean) {
+    return this.http.put<void>(`/api/announcements/${id}/pin`, { pinned });
+  }
+
+  comment(announcementId: number, body: string) {
+    return this.http.post<{ id: number }>(`/api/announcements/${announcementId}/comments`, { body });
+  }
+
+  deleteComment(id: number) {
+    return this.http.delete<void>(`/api/comments/${id}`);
+  }
+
+  // ── Dateien ───────────────────────────────────────────────
+
+  files(classroomId: number, folder: string | number | null) {
+    const params: Record<string, string> = folder != null ? { folder: String(folder) } : {};
+    return this.http.get<FileListing>(`/api/classrooms/${classroomId}/files`, { params });
+  }
+
+  createFolder(classroomId: number, name: string, parentId: number | null) {
+    return this.http.post<FolderEntry>(`/api/classrooms/${classroomId}/folders`, { name, parentId });
+  }
+
+  deleteFolder(id: number) {
+    return this.http.delete<void>(`/api/folders/${id}`);
+  }
+
+  uploadFile(classroomId: number, file: File, folderId: number | null): Observable<HttpEvent<FileEntry>> {
+    const form = new FormData();
+    if (folderId != null) form.append('folderId', String(folderId));
+    form.append('file', file, file.name);
+    return this.http.post<FileEntry>(`/api/classrooms/${classroomId}/files`, form, { reportProgress: true, observe: 'events' });
+  }
+
+  deleteFile(id: number) {
+    return this.http.delete<void>(`/api/files/${id}`);
+  }
+
+  /** Dateiinhalt als Blob (der Aufruf braucht das JWT, daher kein direkter Link). */
+  fileBlob(id: number) {
+    return this.http.get(`/api/files/${id}/content`, { responseType: 'blob' });
   }
 }

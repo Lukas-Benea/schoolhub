@@ -25,6 +25,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/timetable/timetable').then((m) => m.TimetablePage),
       },
       {
+        path: 'klassen',
+        title: 'Klassen – SchoolHub',
+        loadComponent: () => import('./features/classrooms/classrooms').then((m) => m.ClassroomsPage),
+      },
+      {
+        path: 'klassen/:id',
+        title: 'Klassenraum – SchoolHub',
+        loadComponent: () => import('./features/classrooms/classroom').then((m) => m.ClassroomPage),
+      },
+      {
         path: 'einstellungen',
         title: 'Einstellungen – SchoolHub',
         loadComponent: () => import('./features/settings/settings').then((m) => m.SettingsPage),

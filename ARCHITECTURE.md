@@ -44,6 +44,8 @@ schoolhub/
 │   │   │   └── UntisCache.java        # 15-Minuten-Cache
 │   │   ├── timetable/      # Mapping → Lessons, REST, Fachfarben, Notizen
 │   │   ├── today/          # Aggregation für die Startseite
+│   │   ├── classroom/      # Klassenräume, Mitglieder, Ankündigungen, Kommentare, Sync
+│   │   ├── files/          # Dateiablage, Speicher, Dateitypen
 │   │   ├── search/         # Daten für die Befehlspalette
 │   │   ├── admin/          # System-Status
 │   │   └── common/         # Konfiguration, Fehlerbehandlung, Krypto (AES-GCM), Zeitquelle
@@ -57,6 +59,7 @@ schoolhub/
         │   ├── login/
         │   ├── today/
         │   ├── timetable/  # Woche, Tag, Stunden-Detail mit Farbe und Notiz
+        │   ├── classrooms/ # Klassenliste, Klassenraum mit Ankündigungen, Dateien, Mitgliedern
         │   ├── settings/
         │   └── admin/
         └── shared/         # Icons, Formatierung von Stunden
@@ -83,8 +86,12 @@ schoolhub/
 | **subject_style** | id, user_id, subject_code, color, short_label |
 | **lesson_note** | id, user_id, lesson_key (Datum + Startzeit + Fach), text, updated_at |
 | **user_settings** | user_id, theme, default_view (`WEEK`/`DAY`), show_weekend, excuse_deadline_days (ab Stufe 5) |
-| classroom, classroom_member | Stufe 2 |
-| announcement, stored_file | Stufe 2 |
+| **classroom** | id, school, name (z. B. 4BHITM, unique je Schule), long_name, untis_klasse_id |
+| **classroom_member** | (classroom_id, user_id), role (`TEACHER`/`CLASS_REP`/`STUDENT`), is_head (Klassenvorstand), joined_at, last_seen_at (für „neu“) |
+| **announcement** | id, classroom_id, author_id, body, pinned, created_at, edited_at |
+| **announcement_comment** | id, announcement_id, author_id, body, created_at |
+| **file_folder** | id, classroom_id, parent_id, name (unique je Ebene, ohne Groß/Klein), created_by |
+| **stored_file** | id, classroom_id, folder_id, announcement_id (Anhang), uploader_id, original_name, content_type, size_bytes, storage_key (UUID-Dateiname) |
 | chat, chat_member, message, message_read | Stufe 3 |
 | calendar_event, reminder | Stufe 4 |
 | absence, excuse | Stufe 5 |
@@ -116,8 +123,43 @@ Alle Endpunkte unter `/api`, JSON, Auth per `Authorization: Bearer <JWT>` (auße
 | GET/PUT | `/api/settings` | alle | Benutzereinstellungen |
 | GET | `/api/admin/status` | ADMIN | Untis-Modus, Cache-Statistik |
 
+### Stufe 2
+
+| Methode | Pfad | Wer | Zweck |
+|---|---|---|---|
+| GET | `/api/classrooms` | alle | eigene Klassenräume (Admin: alle) mit ungelesen-Zähler |
+| GET | `/api/classrooms/feed?limit=` | alle | neueste Ankündigungen aus allen eigenen Klassen |
+| GET | `/api/classrooms/{id}` | Mitglieder | Details und eigene Rechte |
+| GET | `/api/classrooms/{id}/members` | Mitglieder | Lehrkräfte, Klassensprecher:innen, Schüler:innen |
+| PUT | `/api/classrooms/{id}/members/{userId}/role` | Lehrkraft | Klassensprecher:in ernennen/entfernen |
+| POST | `/api/classrooms/{id}/seen` | Mitglieder | alles als gelesen markieren |
+| GET/POST | `/api/classrooms/{id}/announcements` | lesen: alle, schreiben: Lehrkraft, Klassensprecher:in | Ankündigungen (POST als multipart mit `files`) |
+| PUT/DELETE | `/api/announcements/{id}` | Verfasser:in / Lehrkraft | bearbeiten / löschen |
+| PUT | `/api/announcements/{id}/pin` | Lehrkraft | anpinnen |
+| POST | `/api/announcements/{id}/comments`, DELETE `/api/comments/{id}` | Mitglieder | Kommentare |
+| GET | `/api/classrooms/{id}/files?folder=` | Mitglieder | Ordnerinhalt (`folder=attachments`: alle Anhänge) |
+| POST | `/api/classrooms/{id}/files` | Mitglieder | Datei hochladen (multipart `file`, `folderId`) |
+| POST | `/api/classrooms/{id}/folders`, DELETE `/api/folders/{id}` | Lehrkraft, Klassensprecher:in | Ordner |
+| GET | `/api/files/{id}/content[?download=true]` | Mitglieder | Inhalt (nur PDF, Bilder, Text, Audio, Video inline) |
+| DELETE | `/api/files/{id}` | Hochladende:r / Lehrkraft | Datei löschen |
+
+Fremde Klassenräume antworten mit **404** (nicht 403), damit ihre IDs nicht erratbar sind.
+
 ### Später (Auszug)
-`/api/classrooms/**` · `/api/chats/**` + `ws /ws/chat` · `/api/calendar/**` · `/api/absences/**` · `/api/moodle/**` · `/api/push/**` · `/api/tools/**` · `/api/ical/{token}.ics`
+`/api/chats/**` + `ws /ws/chat` · `/api/calendar/**` · `/api/absences/**` · `/api/moodle/**` · `/api/push/**` · `/api/tools/**` · `/api/ical/{token}.ics`
+
+## Klassenräume (Stufe 2)
+
+- **Mitgliedschaft:** `ClassroomSync` läuft nach jedem Untis-Login. Schüler:innen landen im Raum ihrer Untis-Klasse; wechselt die Klasse, wechselt der Raum. Lehrkräfte kommen in alle Klassen, die sie laut Stundenplan in den nächsten vier Wochen unterrichten. Untis gibt Schülerkonten keine Klassenlisten, daher erscheinen Mitglieder im echten Modus erst nach ihrem ersten Login. Im Demo-Modus legt `MockSeeder` vollständige Klassenlisten an.
+- **Rechte** (`ClassroomAccess`):
+
+  | | Lehrkraft / Admin | Klassensprecher:in | Schüler:in |
+  |---|---|---|---|
+  | lesen, kommentieren, Dateien hochladen | ✓ | ✓ | ✓ |
+  | Ankündigungen schreiben, Ordner anlegen | ✓ | ✓ | – |
+  | anpinnen, fremde Inhalte löschen, Klassensprecher:innen ernennen | ✓ | – | – |
+
+- **Dateien:** liegen unter einem zufälligen UUID-Namen in `FILES_DIR` (Docker-Volume `files-data`), der Originalname steht nur in der Datenbank. Platte und Datenbank bleiben konsistent: neue Dateien werden bei einem Rollback wieder entfernt, gelöschte erst nach dem Commit. Ausgeliefert wird mit `X-Content-Type-Options: nosniff`; im Browser angezeigt werden nur PDF, Bilder (ohne SVG), Text, Audio und Video, alles andere wird heruntergeladen.
 
 ## Sicherheit
 

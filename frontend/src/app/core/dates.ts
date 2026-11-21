@@ -71,3 +71,27 @@ export function relativeMinutes(mins: number): string {
   const m = mins % 60;
   return m ? `in ${h} Std. ${m} Min.` : `in ${h} Std.`;
 }
+
+const SHORT_DATE = new Intl.DateTimeFormat('de-AT', { day: 'numeric', month: 'short' });
+const SHORT_DATE_YEAR = new Intl.DateTimeFormat('de-AT', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** "gerade eben", "vor 5 Min.", "vor 3 Std.", "gestern", "vor 4 Tagen", sonst Datum. */
+export function relativeTime(iso: string, now: Date = new Date()): string {
+  const then = new Date(iso);
+  const mins = Math.floor((now.getTime() - then.getTime()) / 60000);
+  if (mins < 1) return 'gerade eben';
+  if (mins < 60) return `vor ${mins} Min.`;
+  const hours = Math.floor(mins / 60);
+  const dayDiff = Math.round((parseIso(isoDate(now)).getTime() - parseIso(isoDate(then)).getTime()) / 86400000);
+  if (dayDiff === 0) return `vor ${hours} Std.`;
+  if (dayDiff === 1) return 'gestern';
+  if (dayDiff < 7) return `vor ${dayDiff} Tagen`;
+  return then.getFullYear() === now.getFullYear() ? SHORT_DATE.format(then) : SHORT_DATE_YEAR.format(then);
+}
+
+/** Dateigröße lesbar: "820 KB", "1,4 MB". */
+export function fileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1024 / 1024).toLocaleString('de-AT', { maximumFractionDigits: 1 })} MB`;
+}

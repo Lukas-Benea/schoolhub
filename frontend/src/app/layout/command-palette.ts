@@ -7,6 +7,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Api } from '../core/api.service';
 import { SearchHit } from '../core/api.types';
 import { AuthService } from '../core/auth.service';
+import { ClassroomStore } from '../core/classroom-store.service';
 import { ThemeService } from '../core/theme.service';
 import { fmt } from '../core/dates';
 import { Icon } from '../shared/icon';
@@ -40,6 +41,7 @@ export class CommandPalette {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly theme = inject(ThemeService);
+  private readonly classrooms = inject(ClassroomStore);
 
   readonly closed = output<void>();
 
@@ -57,6 +59,7 @@ export class CommandPalette {
     const list: Entry[] = [
       { id: 'p-heute', group: 'Seiten', icon: 'today', title: 'Heute', detail: 'Dein Tag auf einen Blick', run: go('/heute') },
       { id: 'p-plan', group: 'Seiten', icon: 'timetable', title: 'Stundenplan', detail: 'Wochen- und Tagesansicht', run: go('/stundenplan') },
+      { id: 'p-klassen', group: 'Seiten', icon: 'users', title: 'Klassen', detail: 'Ankündigungen, Dateien, Mitglieder', run: go('/klassen') },
       { id: 'p-settings', group: 'Seiten', icon: 'settings', title: 'Einstellungen', detail: 'Darstellung, Fachfarben, Konto', run: go('/einstellungen') },
       {
         id: 'a-theme', group: 'Aktionen', icon: this.theme.isDark() ? 'sun' : 'moon',
@@ -65,6 +68,13 @@ export class CommandPalette {
       },
       { id: 'a-logout', group: 'Aktionen', icon: 'logout', title: 'Abmelden', run: () => { this.close(); this.auth.logout(); } },
     ];
+    for (const c of this.classrooms.list() ?? []) {
+      const open = (tab?: string) => () => this.navigate(['/klassen', String(c.id)], tab ? { tab } : {});
+      list.push(
+        { id: `k-${c.id}`, group: 'Klassen', icon: 'users', title: c.name, detail: c.longName ?? 'Klassenraum', run: open() },
+        { id: `k-${c.id}-d`, group: 'Klassen', icon: 'folder', title: `${c.name}: Dateien`, run: open('dateien') },
+      );
+    }
     if (this.auth.isAdmin()) {
       list.splice(3, 0, { id: 'p-admin', group: 'Seiten', icon: 'shield', title: 'System', detail: 'Status und Untis-Verbindung', run: go('/admin') });
     }
@@ -75,7 +85,7 @@ export class CommandPalette {
     const q = this.query().trim().toLowerCase();
     const commands = q
       ? this.commands().filter((c) => c.title.toLowerCase().includes(q) || c.detail?.toLowerCase().includes(q))
-      : this.commands();
+      : this.commands().filter((c) => !c.id.endsWith('-d')); // Datei-Einträge nur bei Suche
     const hits: Entry[] = this.hits().map((h) => ({
       id: `${h.type}-${h.code}`,
       group: TYPE_LABEL[h.type],

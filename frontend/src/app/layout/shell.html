@@ -14,9 +14,10 @@
 
   <nav>
     @for (item of nav(); track item.path) {
-      <a [routerLink]="item.path" routerLinkActive="active" [attr.aria-label]="item.label">
+      <a [routerLink]="item.path" routerLinkActive="active">
         <sh-icon [name]="item.icon" />
         <span>{{ item.label }}</span>
+        @if (item.badge) { <span class="badge" [attr.aria-label]="item.badge + ' ungelesen'">{{ item.badge }}</span> }
       </a>
     }
   </nav>
@@ -50,7 +51,10 @@
 <nav class="bottombar" aria-label="Hauptnavigation">
   @for (item of nav(); track item.path) {
     <a [routerLink]="item.path" routerLinkActive="active">
-      <sh-icon [name]="item.icon" [size]="22" />
+      <span class="icon-wrap">
+        <sh-icon [name]="item.icon" [size]="22" />
+        @if (item.badge) { <span class="dot" [attr.aria-label]="item.badge + ' ungelesen'"></span> }
+      </span>
       <span>{{ item.label }}</span>
     </a>
   }
@@ -63,6 +67,8 @@
     <span>Mehr</span>
   </a>
 </nav>
+
+<sh-confirm-dialog />
 
 @if (palette.open()) {
   <sh-command-palette (closed)="palette.hide()" />

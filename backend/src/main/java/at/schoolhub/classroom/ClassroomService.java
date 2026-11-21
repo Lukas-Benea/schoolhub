@@ -72,7 +72,8 @@ public class ClassroomService {
         List<ClassroomMember> members = ClassroomMember.ofClassroom(classroomId);
         Classroom c = p.classroom();
         String role = p.admin() ? "ADMIN" : p.role().name();
-        String roleLabel = p.admin() ? "Administrator" : p.role().label();
+        boolean head = !p.admin() && members.stream().anyMatch(m -> m.id.userId.equals(me.id) && m.head);
+        String roleLabel = p.admin() ? "Administrator" : head ? "Klassenvorstand" : p.role().label();
         return new ClassroomDetail(c.id, c.name, c.longName, c.school, role, roleLabel, ClassroomDtos.Perms.of(p),
                 (int) members.stream().filter(m -> m.role != ClassRole.TEACHER).count(),
                 (int) members.stream().filter(m -> m.role == ClassRole.TEACHER).count(),

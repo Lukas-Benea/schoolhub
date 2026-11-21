@@ -1,0 +1,121 @@
+<div class="dropzone" [class.dragging]="dragging()" (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+  @if (listing(); as l) {
+    <div class="toolbar">
+      <nav class="crumbs" aria-label="Ordnerpfad">
+        <button type="button" (click)="go(null)" [class.current]="!l.path.length">Dateien</button>
+        @for (c of l.path; track $index; let last = $last) {
+          <sh-icon name="right" [size]="14" />
+          <button type="button" (click)="c.id !== null && go(c.id)" [class.current]="last">{{ c.name }}</button>
+        }
+      </nav>
+      <div class="buttons">
+        @if (l.canManageFolders) {
+          <button type="button" class="btn" (click)="newFolderOpen.set(!newFolderOpen())">
+            <sh-icon name="folder-plus" [size]="18" /> Neuer Ordner
+          </button>
+        }
+        @if (l.canUpload) {
+          <input #fileInput type="file" multiple hidden (change)="onPicked(fileInput.files)" />
+          <button type="button" class="btn primary" (click)="pick()">
+            <sh-icon name="upload" [size]="18" /> Hochladen
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (newFolderOpen()) {
+      <form class="new-folder" (ngSubmit)="createFolder()">
+        <label class="visually-hidden" for="folder-name">Ordnername</label>
+        <input id="folder-name" name="folder" [(ngModel)]="newFolderName" placeholder="Name des Ordners" maxlength="80" autocomplete="off" />
+        <button type="submit" class="btn primary small" [disabled]="!newFolderName.trim()">Anlegen</button>
+        <button type="button" class="btn small" (click)="newFolderOpen.set(false)">Abbrechen</button>
+      </form>
+    }
+
+    @if (error()) {
+      <p class="alert" role="alert">{{ error() }}</p>
+    }
+
+    @if (uploads().length) {
+      <ul class="uploads">
+        @for (u of uploads(); track $index) {
+          <li [class.failed]="u.error">
+            <span class="uname">{{ u.name }}</span>
+            @if (u.error) {
+              <span class="uerr">Nicht hochgeladen: {{ u.error }}</span>
+              <button type="button" class="btn ghost icon small" (click)="dismissUpload(u)" aria-label="Ausblenden"><sh-icon name="close" [size]="14" /></button>
+            } @else {
+              <span class="bar"><i [style.width.%]="u.progress"></i></span>
+              <span class="pct">{{ u.progress }} %</span>
+            }
+          </li>
+        }
+      </ul>
+    }
+
+    <ul class="list">
+      @if (l.view === 'folder' && !l.path.length && l.attachmentCount) {
+        <li class="row folder-row">
+          <button type="button" class="main" (click)="go('anhaenge')">
+            <sh-icon name="paperclip" />
+            <span class="name">Anhänge aus Ankündigungen</span>
+            <span class="meta">{{ l.attachmentCount }} {{ l.attachmentCount === 1 ? 'Datei' : 'Dateien' }}</span>
+          </button>
+        </li>
+      }
+      @for (f of l.folders; track f.id) {
+        <li class="row folder-row">
+          <button type="button" class="main" (click)="go(f.id)">
+            <sh-icon name="folder" />
+            <span class="name">{{ f.name }}</span>
+            <span class="meta">{{ f.fileCount ? f.fileCount + (f.fileCount === 1 ? ' Eintrag' : ' Einträge') : 'leer' }}</span>
+          </button>
+          @if (f.canDelete) {
+            <button type="button" class="btn ghost icon small" (click)="deleteFolder(f)" [attr.aria-label]="'Ordner ' + f.name + ' löschen'">
+              <sh-icon name="trash" [size]="16" />
+            </button>
+          }
+        </li>
+      }
+      @for (f of l.files; track f.id) {
+        <li class="row">
+          <button type="button" class="main" (click)="open(f)" [attr.aria-label]="(f.previewable ? 'Vorschau ' : 'Herunterladen ') + f.name">
+            <sh-icon [name]="icon(f.contentType)" />
+            <span class="name">{{ f.name }}</span>
+            <span class="meta">{{ size(f.size) }}, {{ f.uploaderName }}, {{ rel(f.createdAt) }}</span>
+          </button>
+          <button type="button" class="btn ghost icon small" (click)="download(f)" [attr.aria-label]="f.name + ' herunterladen'" title="Herunterladen">
+            <sh-icon name="download" [size]="16" />
+          </button>
+          @if (f.canDelete) {
+            <button type="button" class="btn ghost icon small" (click)="deleteFile(f)" [attr.aria-label]="f.name + ' löschen'" title="Löschen">
+              <sh-icon name="trash" [size]="16" />
+            </button>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (!l.folders.length && !l.files.length && !(l.attachmentCount && !l.path.length)) {
+      <p class="empty">
+        @if (l.canUpload) {
+          Hier liegt noch nichts. Zieh Dateien hierher oder tippe auf „Hochladen“ (bis {{ size(l.maxBytes) }} pro Datei).
+        } @else {
+          Hier liegt noch nichts.
+        }
+      </p>
+    }
+
+    @if (dragging()) {
+      <div class="drop-hint" aria-hidden="true"><sh-icon name="upload" [size]="28" /> Loslassen zum Hochladen</div>
+    }
+  } @else if (error()) {
+    <p class="alert" role="alert">{{ error() }}</p>
+  } @else {
+    <div class="skeleton" style="height: 240px"></div>
+  }
+</div>
+
+@if (preview(); as p) {
+  <sh-file-preview [file]="p" (closed)="preview.set(null)" />
+}

@@ -33,6 +33,8 @@ export class AuthService {
   readonly token = computed(() => this.session()?.token ?? null);
   readonly isLoggedIn = computed(() => this.session() !== null);
   readonly isAdmin = computed(() => this.user()?.role === 'ADMIN');
+  /** Aufräumen beim Abmelden (z. B. zwischengespeicherte Listen). */
+  readonly onLogout: (() => void)[] = [];
 
   /** Übernimmt eine Login-Antwort (egal welche Login-Art). */
   handleLogin(source: Observable<LoginResponse>): Observable<LoginResponse> {
@@ -51,6 +53,7 @@ export class AuthService {
 
   logout(navigate = true): void {
     if (this.isLoggedIn()) this.api.logout().subscribe({ error: () => undefined });
+    this.onLogout.forEach((fn) => fn());
     this.session.set(null);
     try {
       localStorage.removeItem(STORAGE_KEY);

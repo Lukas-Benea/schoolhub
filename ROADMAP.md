@@ -28,12 +28,16 @@ Legende: ⬜ offen · 🟨 in Arbeit · ✅ fertig
 - [x] Backend-Tests (Auth, Untis-Client, Cache, Mock, Timetable-Mapping, Endpunkte)
 - [x] README mit Setup, Architektur, Screenshot-Platzhaltern
 
-## Stufe 2 – Klassenräume ⬜
+## Stufe 2 – Klassenräume ✅
 
-- [ ] Klassenräume automatisch aus Untis-Klassen (Schüler + Lehrkräfte der Klasse, Klassenvorstand)
-- [ ] Ankündigungen (Lehrkräfte posten, alle lesen, angepinnt, Kommentare optional)
-- [ ] Dateiablage pro Klassenraum (Upload, Ordner, Vorschau für PDF/Bilder), Speicherung im Docker-Volume
-- [ ] Rollen innerhalb des Klassenraums (Lehrkraft, Klassensprecher:in, Schüler:in)
+- [x] Klassenräume automatisch aus Untis-Klassen (Schüler:innen + Lehrkräfte der Klasse, Klassenvorstand)
+  - Echter Modus: Schüler:innen kommen beim ersten Login in den Raum ihrer Klasse, Lehrkräfte in alle Klassen ihres Stundenplans (nächste 4 Wochen)
+  - Demo-Modus: vollständige Klassenlisten, Klassenvorstand und Klassensprecher:in
+- [x] Ankündigungen: Lehrkräfte und Klassensprecher:innen posten, alle lesen; Anpinnen, Bearbeiten, Löschen, Anhänge (bis 5), Kommentare
+- [x] Gelesen-Stand pro Person, „neu“-Markierung, Zähler in der Navigation, „Neu in deinen Klassen“ auf der Startseite
+- [x] Dateiablage pro Klassenraum: Ordner (3 Ebenen), Upload per Knopf oder Drag & Drop mit Fortschritt, Vorschau für PDF, Bilder, Text, Audio, Video
+- [x] Rollen im Klassenraum: Lehrkraft, Klassensprecher:in, Schüler:in; Lehrkräfte ernennen Klassensprecher:innen
+- [x] Speicherung im Docker-Volume, Limit pro Datei (`FILES_MAX_MB`), sichere Auslieferung (kein HTML/SVG im Browser)
 
 ## Stufe 3 – Chats (WebSockets) ⬜
 

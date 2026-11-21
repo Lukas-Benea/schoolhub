@@ -1,0 +1,37 @@
+<a class="back" routerLink="/klassen"><sh-icon name="left" [size]="18" /> Alle Klassen</a>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+
+@if (classroom(); as c) {
+  <header class="head">
+    <h1>{{ c.name }}</h1>
+    <div class="facts">
+      <span class="long">{{ c.longName ?? 'Klassenraum' }}</span>
+      <span>
+        @if (c.headTeacher) { Klassenvorstand {{ c.headTeacher }}, }
+        {{ c.studentCount }} Schüler:innen, {{ c.teacherCount }} Lehrkräfte
+      </span>
+      <span class="role">Du bist hier {{ c.myRoleLabel }}</span>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Bereiche des Klassenraums">
+    @for (t of tabs; track t.key) {
+      <button type="button" role="tab" [attr.aria-selected]="activeTab() === t.key" (click)="select(t.key)">
+        <sh-icon [name]="t.icon" [size]="18" />
+        {{ t.label }}
+        @if (t.key === 'dateien' && c.fileCount) { <span class="count">{{ c.fileCount }}</span> }
+      </button>
+    }
+  </nav>
+
+  @switch (activeTab()) {
+    @case ('ankuendigungen') { <sh-announcements-tab [classroom]="c" /> }
+    @case ('dateien') { <sh-files-tab [classroom]="c" [folder]="ordner() ?? null" (changed)="reload()" /> }
+    @case ('mitglieder') { <sh-members-tab [classroom]="c" /> }
+  }
+} @else if (!error()) {
+  <div class="skeleton" style="height: 120px; max-width: 640px"></div>
+}

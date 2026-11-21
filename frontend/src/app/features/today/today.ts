@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { Lesson, TodayResponse } from '../../core/api.types';
+import { FeedItem, Lesson, TodayResponse } from '../../core/api.types';
 import { AuthService } from '../../core/auth.service';
-import { addDays, fmt, hm, minutesOf, relativeMinutes, todayIso } from '../../core/dates';
+import { addDays, fmt, hm, minutesOf, relativeMinutes, relativeTime, todayIso } from '../../core/dates';
 import { errorMessage } from '../../core/errors';
 import { Icon } from '../../shared/icon';
 import { changeSentence, roomLine, teacherLine } from '../../shared/lesson-format';
@@ -31,6 +31,8 @@ export class TodayPage {
   protected readonly auth = inject(AuthService);
 
   protected readonly data = signal<TodayResponse | null>(null);
+  protected readonly feed = signal<FeedItem[]>([]);
+  protected readonly rel = relativeTime;
   protected readonly error = signal<string | null>(null);
   /** Minuten seit Mitternacht, alle 30 s aktualisiert – treibt die "Jetzt"-Linie. */
   protected readonly nowMin = signal(this.currentMinutes());
@@ -140,6 +142,7 @@ export class TodayPage {
   });
 
   protected load(): void {
+    this.api.classroomFeed(4).subscribe({ next: (f) => this.feed.set(f), error: () => this.feed.set([]) });
     this.api.today().subscribe({
       next: (d) => {
         this.data.set(d);

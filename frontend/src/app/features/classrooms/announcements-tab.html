@@ -1,0 +1,169 @@
+@if (classroom().perms.canPost) {
+  <section class="composer" aria-label="Neue Ankündigung">
+    <label class="visually-hidden" for="compose">Neue Ankündigung</label>
+    <textarea id="compose" [(ngModel)]="draft" rows="3" maxlength="5000"
+      placeholder="Was soll die Klasse wissen? Termine, Material, Erinnerungen …"></textarea>
+
+    @if (attachments().length) {
+      <ul class="chips">
+        @for (f of attachments(); track $index) {
+          <li>
+            <sh-icon name="paperclip" [size]="14" />
+            <span>{{ f.name }}</span>
+            <small>{{ size(f.size) }}</small>
+            <button type="button" (click)="removeAttachment($index)" [attr.aria-label]="f.name + ' entfernen'">
+              <sh-icon name="close" [size]="14" />
+            </button>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (composeError()) {
+      <p class="alert" role="alert">{{ composeError() }}</p>
+    }
+
+    <div class="composer-bar">
+      <input #fileInput type="file" multiple hidden (change)="onFiles(fileInput.files)" />
+      <button type="button" class="btn ghost" (click)="pickFiles()" [disabled]="posting() !== null">
+        <sh-icon name="paperclip" [size]="18" /> Datei anhängen
+      </button>
+      <button type="button" class="btn primary" (click)="publish()" [disabled]="posting() !== null">
+        @if (posting() !== null) { Wird veröffentlicht … {{ posting() }} % } @else { Veröffentlichen }
+      </button>
+    </div>
+  </section>
+}
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+
+<ng-template #post let-a>
+  <article class="post" [class.unread]="a.unread" [class.is-pinned]="a.pinned">
+    <header>
+      <span class="avatar" [style.background]="color(a.author.id)" aria-hidden="true">{{ initials(a.author.name) }}</span>
+      <span class="who">
+        <strong>{{ a.author.name }}</strong>
+        <small>
+          @if (a.author.role) { {{ a.author.role }}, }
+          <time [attr.datetime]="a.createdAt">{{ rel(a.createdAt) }}</time>
+          @if (a.editedAt) { (bearbeitet) }
+        </small>
+      </span>
+      @if (a.unread) { <span class="new">Neu</span> }
+      @if (a.pinned) { <span class="pin-flag"><sh-icon name="pushpin" [size]="14" /> Angepinnt</span> }
+      @if (a.canPin || a.canEdit || a.canDelete) {
+        <span class="actions">
+          @if (a.canPin) {
+            <button type="button" class="btn ghost icon small" (click)="togglePin(a)" [attr.aria-label]="a.pinned ? 'Lösen' : 'Anpinnen'" [title]="a.pinned ? 'Lösen' : 'Anpinnen'">
+              <sh-icon name="pushpin" [size]="16" />
+            </button>
+          }
+          @if (a.canEdit) {
+            <button type="button" class="btn ghost icon small" (click)="startEdit(a)" aria-label="Bearbeiten" title="Bearbeiten">
+              <sh-icon name="edit" [size]="16" />
+            </button>
+          }
+          @if (a.canDelete) {
+            <button type="button" class="btn ghost icon small" (click)="remove(a)" aria-label="Löschen" title="Löschen">
+              <sh-icon name="trash" [size]="16" />
+            </button>
+          }
+        </span>
+      }
+    </header>
+
+    @if (editingId() === a.id) {
+      <div class="edit">
+        <textarea [(ngModel)]="editText" rows="4" maxlength="5000" aria-label="Ankündigung bearbeiten"></textarea>
+        <div class="edit-bar">
+          <button type="button" class="btn small" (click)="editingId.set(null)">Abbrechen</button>
+          <button type="button" class="btn primary small" (click)="saveEdit(a)">Speichern</button>
+        </div>
+      </div>
+    } @else {
+      <p class="body">@for (part of linkify(a.body); track $index) {@if (part.href) {<a [href]="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a>} @else {<span>{{ part.text }}</span>}}</p>
+    }
+
+    @if (a.attachments.length) {
+      <ul class="files">
+        @for (f of a.attachments; track f.id) {
+          <li>
+            <button type="button" (click)="open(f)">
+              <sh-icon [name]="icon(f.contentType)" [size]="18" />
+              <span class="fname">{{ f.name }}</span>
+              <small>{{ size(f.size) }}</small>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+
+    <footer class="comments">
+      @if (a.comments.length) {
+        @if (!commentsOpen(a)) {
+          <button type="button" class="link" (click)="showAllComments(a)">Alle {{ a.comments.length }} Kommentare anzeigen</button>
+        }
+        <ul>
+          @for (c of (commentsOpen(a) ? a.comments : a.comments.slice(-2)); track c.id) {
+            <li>
+              <span class="avatar small" [style.background]="color(c.author.id)" aria-hidden="true">{{ initials(c.author.name) }}</span>
+              <div class="bubble">
+                <strong>{{ c.author.name }}</strong>
+                <span>{{ c.body }}</span>
+                <small>{{ rel(c.createdAt) }}
+                  @if (c.canDelete) { <button type="button" class="link danger" (click)="removeComment(a, c.id)">Löschen</button> }
+                </small>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+      <form class="reply" (ngSubmit)="sendComment(a)">
+        <label class="visually-hidden" [for]="'reply-' + a.id">Kommentar schreiben</label>
+        <input [id]="'reply-' + a.id" [name]="'reply-' + a.id" [ngModel]="commentDrafts()[a.id] ?? ''"
+          (ngModelChange)="setCommentDraft(a.id, $event)" placeholder="Kommentieren …" maxlength="1000" autocomplete="off" />
+        <button type="submit" class="btn ghost icon small" aria-label="Kommentar senden" [disabled]="!(commentDrafts()[a.id] ?? '').trim()">
+          <sh-icon name="send" [size]="16" />
+        </button>
+      </form>
+    </footer>
+  </article>
+</ng-template>
+
+@if (loaded()) {
+  @if (pinned().length) {
+    <section class="group" aria-label="Angepinnt">
+      @for (a of pinned(); track a.id) {
+        <ng-container *ngTemplateOutlet="post; context: { $implicit: a }" />
+      }
+    </section>
+  }
+
+  <section class="group" aria-label="Ankündigungen">
+    @for (a of items(); track a.id) {
+      <ng-container *ngTemplateOutlet="post; context: { $implicit: a }" />
+    }
+  </section>
+
+  @if (isEmpty()) {
+    <p class="empty">
+      Noch keine Ankündigungen.
+      @if (classroom().perms.canPost) { Schreib oben die erste. } @else { Sobald eine Lehrkraft etwas veröffentlicht, steht es hier. }
+    </p>
+  }
+
+  @if (nextBefore()) {
+    <button type="button" class="btn more" (click)="more()" [disabled]="loadingMore()">
+      {{ loadingMore() ? 'Lädt …' : 'Ältere Ankündigungen laden' }}
+    </button>
+  }
+} @else if (!error()) {
+  <div class="skeleton" style="height: 180px; margin-bottom: 1rem"></div>
+  <div class="skeleton" style="height: 140px"></div>
+}
+
+@if (preview(); as p) {
+  <sh-file-preview [file]="p" (closed)="preview.set(null)" />
+}
