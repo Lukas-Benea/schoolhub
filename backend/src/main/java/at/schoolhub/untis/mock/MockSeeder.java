@@ -1,5 +1,7 @@
 package at.schoolhub.untis.mock;
 
+import at.schoolhub.calendar.CalendarEvent;
+import at.schoolhub.calendar.EventKind;
 import at.schoolhub.chat.Chat;
 import at.schoolhub.chat.ChatMessage;
 import at.schoolhub.chat.ChatParticipant;
@@ -28,7 +30,10 @@ import jakarta.transaction.Transactional;
 import org.jboss.logging.Logger;
 
 import java.nio.charset.StandardCharsets;
+import java.time.DayOfWeek;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -79,6 +84,7 @@ public class MockSeeder {
         }
         seedContent(school);
         seedChats(school);
+        seedEvents(school);
         LOG.info("Demo-Schule bereit (Klassenräume, Mitglieder, Beispielinhalte).");
     }
 
@@ -175,6 +181,64 @@ public class MockSeeder {
         Classroom c4a = Classroom.find(school, "4AHITM").orElseThrow();
         announcement(c4a, u.get("STE"), "Willkommen im Klassenraum der 4AHITM! Hier findet ihr ab jetzt alle Infos und Unterlagen.",
                 true, days(12));
+    }
+
+    // ── Beispiel-Termine ──────────────────────────────────────
+
+    private void seedEvents(String school) {
+        if (CalendarEvent.count() > 0) return;
+        Classroom c4b = Classroom.find(school, "4BHITM").orElseThrow();
+        AppUser wagner = byName(school, MockSchool.teacherUsername("WAG"));
+        AppUser steiner = byName(school, MockSchool.teacherUsername("STE"));
+        AppUser huber = byName(school, MockSchool.teacherUsername("HUB"));
+        AppUser jonas = byName(school, MockSchool.usernameFor("Jonas Mayer"));
+        AppUser mia = byName(school, MockSchool.usernameFor("Mia Gruber"));
+        LocalDate today = LocalDate.now(VIENNA);
+
+        LocalDate saDay = next(today.plusDays(5), DayOfWeek.WEDNESDAY);
+        event(c4b, wagner, EventKind.SCHULARBEIT, "Schularbeit AM", "AM",
+                "Kapitel 3 bis 5 (Differentialrechnung). Formelsammlung aus dem Ordner AM ist erlaubt.",
+                saDay, LocalTime.of(11, 45), LocalTime.of(12, 35));
+        event(c4b, steiner, EventKind.TEST, "Test DBI: SQL-Joins", "DBI",
+                "Inner, Left und Self Joins. Übungsblatt 6 wiederholen.",
+                next(today.plusDays(3), DayOfWeek.FRIDAY), LocalTime.of(10, 45), LocalTime.of(11, 35));
+        LocalDate projectDue = LocalDate.of(2026, 12, 18).isAfter(today) ? LocalDate.of(2026, 12, 18) : next(today.plusDays(21), DayOfWeek.FRIDAY);
+        event(c4b, huber, EventKind.ABGABE, "Abgabe Semesterprojekt ITP", "ITP",
+                "Abgabe als ZIP im Ordner ITP, Präsentation in der Woche danach.", projectDue, null, null);
+        event(c4b, jonas, EventKind.TEST, "Vokabeltest Englisch Unit 5", "E", null,
+                next(today.plusDays(10), DayOfWeek.MONDAY), LocalTime.of(12, 35), LocalTime.of(13, 25));
+        event(c4b, jonas, EventKind.TERMIN, "Wandertag Kahlenberg", null,
+                "Treffpunkt 8:00 Heiligenstadt. Bitte festes Schuhwerk.", next(today.plusDays(8), DayOfWeek.THURSDAY), null, null);
+
+        CalendarEvent dentist = event(null, mia, EventKind.TERMIN, "Zahnarzt", null, null,
+                today.plusDays(2), LocalTime.of(15, 30), LocalTime.of(16, 15));
+        dentist.scope = CalendarEvent.Scope.PRIVATE;
+        CalendarEvent study = event(null, mia, EventKind.TERMIN, "Lerngruppe AM mit Jonas", "AM", "Bibliothek, Kapitel 4 üben",
+                saDay.minusDays(2), LocalTime.of(14, 0), LocalTime.of(16, 0));
+        study.scope = CalendarEvent.Scope.PRIVATE;
+    }
+
+    private static final java.time.ZoneId VIENNA = java.time.ZoneId.of("Europe/Vienna");
+
+    private static LocalDate next(LocalDate from, DayOfWeek day) {
+        return from.with(java.time.temporal.TemporalAdjusters.nextOrSame(day));
+    }
+
+    private CalendarEvent event(Classroom c, AppUser owner, EventKind kind, String title, String subject, String description,
+                                LocalDate date, LocalTime start, LocalTime end) {
+        CalendarEvent e = new CalendarEvent();
+        e.scope = c == null ? CalendarEvent.Scope.PRIVATE : CalendarEvent.Scope.CLASS;
+        e.classroomId = c == null ? null : c.id;
+        e.owner = owner;
+        e.kind = kind;
+        e.title = title;
+        e.subjectCode = subject;
+        e.description = description;
+        e.date = date;
+        e.startTime = start;
+        e.endTime = end;
+        e.persist();
+        return e;
     }
 
     // ── Beispiel-Chats ────────────────────────────────────────

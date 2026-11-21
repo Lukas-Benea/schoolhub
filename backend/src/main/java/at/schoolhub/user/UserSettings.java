@@ -24,6 +24,10 @@ public class UserSettings extends PanacheEntityBase {
     @Column(name = "show_weekend")
     public boolean showWeekend = false;
 
+    /** Standard-Erinnerungen in Tagen vor einem Termin, z. B. "7,3,1". */
+    @Column(name = "reminder_days", nullable = false)
+    public String reminderDays = "7,3,1";
+
     @Column(name = "updated_at")
     public Instant updatedAt = Instant.now();
 

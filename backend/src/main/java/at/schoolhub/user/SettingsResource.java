@@ -9,7 +9,11 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 
+import at.schoolhub.calendar.Reminders;
+import at.schoolhub.common.ApiException;
+
 import java.time.Instant;
+import java.util.List;
 
 @Path("/api/settings")
 @RolesAllowed({"SCHUELER", "LEHRER", "ADMIN"})
@@ -18,9 +22,10 @@ public class SettingsResource {
     public record SettingsDto(
             @Pattern(regexp = "system|light|dark", message = "Theme muss system, light oder dark sein") String theme,
             @Pattern(regexp = "WEEK|DAY", message = "Ansicht muss WEEK oder DAY sein") String defaultView,
-            boolean showWeekend) {
+            boolean showWeekend,
+            List<Integer> reminderDays) {
         static SettingsDto of(UserSettings s) {
-            return new SettingsDto(s.theme, s.defaultView, s.showWeekend);
+            return new SettingsDto(s.theme, s.defaultView, s.showWeekend, Reminders.parse(s.reminderDays));
         }
     }
 
@@ -39,6 +44,13 @@ public class SettingsResource {
         if (dto.theme() != null) s.theme = dto.theme();
         if (dto.defaultView() != null) s.defaultView = dto.defaultView();
         s.showWeekend = dto.showWeekend();
+        if (dto.reminderDays() != null) {
+            if (!Reminders.valid(dto.reminderDays())) {
+                throw ApiException.badRequest("REMINDERS", "Erinnerungen: höchstens " + Reminders.MAX_ENTRIES
+                        + " Werte zwischen 0 und " + Reminders.MAX_DAYS + " Tagen.");
+            }
+            s.reminderDays = Reminders.format(dto.reminderDays());
+        }
         s.updatedAt = Instant.now();
         s.persist();
         return SettingsDto.of(s);

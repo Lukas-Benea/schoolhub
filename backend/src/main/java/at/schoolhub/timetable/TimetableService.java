@@ -1,5 +1,7 @@
 package at.schoolhub.timetable;
 
+import at.schoolhub.calendar.CalendarEvent;
+import at.schoolhub.calendar.CalendarService;
 import at.schoolhub.common.ApiException;
 import at.schoolhub.common.TimeProvider;
 import at.schoolhub.timetable.TimetableDtos.Lesson;
@@ -54,6 +56,9 @@ public class TimetableService {
     UntisCredentialService credentials;
     @Inject
     TimeProvider time;
+    /** Lazy, weil CalendarService seinerseits den TimetableService nutzt. */
+    @Inject
+    jakarta.enterprise.inject.Instance<CalendarService> calendar;
 
     public TimetableResponse timetable(Long userId, LocalDate from, LocalDate to) {
         if (to.isBefore(from)) {
@@ -141,14 +146,29 @@ public class TimetableService {
     }
 
     private List<Lesson> personalize(Long userId, List<Lesson> lessons, MasterData master) {
-        record Personal(Map<String, String> colors, Map<String, String> notes) {
+        record Personal(Map<String, String> colors, Map<String, String> notes, List<CalendarEvent> events) {
         }
+        LocalDate first = lessons.stream().map(Lesson::date).min(LocalDate::compareTo).orElse(null);
+        LocalDate last = lessons.stream().map(Lesson::date).max(LocalDate::compareTo).orElse(null);
         Personal personal = QuarkusTransaction.requiringNew().call(() -> new Personal(
                 SubjectStyle.colorsOf(userId),
-                LessonNote.notesFor(userId, lessons.stream().map(Lesson::key).collect(Collectors.toSet()))));
+                LessonNote.notesFor(userId, lessons.stream().map(Lesson::key).collect(Collectors.toSet())),
+                first == null ? List.of() : calendar.get().classEventsFor(userId, first, last)));
         return lessons.stream()
-                .map(l -> l.withPersonal(colorFor(l.subject().code(), personal.colors(), master), personal.notes().get(l.key())))
+                .map(l -> {
+                    Lesson p = l.withPersonal(colorFor(l.subject().code(), personal.colors(), master), personal.notes().get(l.key()));
+                    return personal.events().stream().filter(e -> matches(e, p)).findFirst()
+                            .map(e -> p.withEvent(e.title, e.kind.name())).orElse(p);
+                })
                 .toList();
+    }
+
+    /** Klassentermin passt zur Stunde: gleicher Tag, gleiches Fach, Uhrzeit (falls angegeben) überschneidet sich. */
+    static boolean matches(CalendarEvent e, Lesson l) {
+        if (!e.date.equals(l.date()) || !l.subject().code().equals(e.subjectCode)) return false;
+        if (l.klassen().isEmpty() || e.startTime == null) return true;
+        java.time.LocalTime end = e.endTime != null ? e.endTime : e.startTime.plusMinutes(1);
+        return e.startTime.isBefore(l.end()) && end.isAfter(l.start());
     }
 
     static String colorFor(String code, Map<String, String> custom, MasterData master) {

@@ -34,11 +34,19 @@ public final class TimetableDtos {
             String substText,
             String info,
             String color,
-            String note) {
+            String note,
+            String eventTitle,
+            String eventKind) {
 
         public Lesson withPersonal(String color, String note) {
             return new Lesson(key, untisId, date, start, end, unit, subject, teachers, rooms, klassen, status,
-                    statusLabel, lessonText, substText, info, color, note);
+                    statusLabel, lessonText, substText, info, color, note, eventTitle, eventKind);
+        }
+
+        /** Markierung durch einen Klassentermin (Schularbeit, Test, Abgabe). */
+        public Lesson withEvent(String title, String kind) {
+            return new Lesson(key, untisId, date, start, end, unit, subject, teachers, rooms, klassen, status,
+                    statusLabel, lessonText, substText, info, color, note, title, kind);
         }
     }
 

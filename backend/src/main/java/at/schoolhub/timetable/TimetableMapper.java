@@ -37,7 +37,7 @@ public final class TimetableMapper {
                 p.klassen().stream().map(Ref::name).toList(),
                 status, status.label(),
                 blankToNull(p.lessonText()), blankToNull(p.substText()), blankToNull(p.info()),
-                null, null);
+                null, null, null, null);
     }
 
     /**
