@@ -364,6 +364,16 @@ h1 {
   }
 }
 
+.reminder.excuse {
+  --k: var(--sub);
+  --ks: var(--sub-soft);
+
+  &.overdue {
+    --k: var(--cancel);
+    --ks: var(--cancel-soft);
+  }
+}
+
 .upcoming {
   h2 {
     display: flex;

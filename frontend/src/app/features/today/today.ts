@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { FeedItem, Lesson, TodayResponse, UpcomingEvent } from '../../core/api.types';
 import { KIND_STYLE, untilText } from '../../shared/event-kinds';
+import { AbsenceStore } from '../../core/absence-store.service';
 import { AuthService } from '../../core/auth.service';
 import { addDays, fmt, hm, minutesOf, relativeMinutes, relativeTime, todayIso } from '../../core/dates';
 import { errorMessage } from '../../core/errors';
@@ -37,6 +38,7 @@ export class TodayPage {
   protected readonly kinds = KIND_STYLE;
   protected readonly until = untilText;
   /** Termine, an die heute erinnert wird (laut eigenen Erinnerungs-Einstellungen). */
+  protected readonly excuses = inject(AbsenceStore).open;
   protected readonly reminders = computed(() => this.upcoming().filter((u) => u.remindToday && u.daysUntil > 0));
   protected readonly rel = relativeTime;
   protected readonly error = signal<string | null>(null);
@@ -147,7 +149,16 @@ export class TodayPage {
     return new Date(f).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' });
   });
 
+  private readonly absenceStore = inject(AbsenceStore);
+
+  protected excuseText(daysLeft: number): string {
+    if (daysLeft < 0) return `Frist seit ${-daysLeft} ${-daysLeft === 1 ? 'Tag' : 'Tagen'} vorbei`;
+    if (daysLeft === 0) return 'Heute letzter Tag';
+    return `Noch ${daysLeft} ${daysLeft === 1 ? 'Tag' : 'Tage'}`;
+  }
+
   protected load(): void {
+    this.absenceStore.refresh();
     this.api.upcomingEvents(14).subscribe({ next: (u) => this.upcoming.set(u), error: () => this.upcoming.set([]) });
     this.api.classroomFeed(4).subscribe({ next: (f) => this.feed.set(f), error: () => this.feed.set([]) });
     this.api.today().subscribe({

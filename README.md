@@ -4,8 +4,8 @@
 Klassenkommunikation (wie Teams) und Abgaben (wie Moodle) in einer App: am Desktop und am Handy,
 hell und dunkel.
 
-> Status: **Stufe 4 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite, Stundenplan,
-> Klassenräume, Chats in Echtzeit und der Prüfungskalender mit Erinnerungen.
+> Status: **Stufe 5 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite, Stundenplan,
+> Klassenräume, Chats in Echtzeit, Prüfungskalender und Abwesenheiten mit Entschuldigungsfristen.
 > Was noch kommt, steht in der [Roadmap](ROADMAP.md).
 
 <!-- Screenshots: Bilder in docs/screenshots/ ablegen, dann die Platzhalter ersetzen -->
@@ -43,6 +43,9 @@ hell und dunkel.
   und Klassensprecher:innen), private Termine und automatisch übernommene Prüfungen aus Untis.
   Monats-, Wochen- und Listenansicht. Erinnerungen sind frei einstellbar (z. B. 7, 3 und 1 Tag
   vorher). Prüfungen sind im Stundenplan markiert, und „Demnächst“ steht auf der Startseite.
+- **Abwesenheiten**: Fehlzeiten aus Untis mit Entschuldigungsfrist (einstellbar, Standard 7 Tage
+  ab Gesundmeldung). Auf der Startseite steht dann z. B. „Noch 5 Tage: Entschuldigung abgeben“; der
+  Hinweis verschwindet, sobald die Abwesenheit entschuldigt ist. Mit Vorlage zum Ausdrucken.
 - **Demo-Modus**: eine erfundene Beispielschule (HTL, vier Klassen, 13 Lehrkräfte, Vertretungen
   und Entfälle jede Woche, Klassenlisten, Beispiel-Ankündigungen und Unterlagen). So lässt sich die
   App ganz ohne Untis-Zugang vorführen.
@@ -104,7 +107,7 @@ Untis-Sitzung selbst neu anmelden kann. Sie erreichen nie das Frontend und stehe
 | API-Dokumentation (Swagger UI) | – | http://localhost:8081/api/docs |
 
 ```bash
-cd backend && mvn test        # 115 Tests: Untis-Client (WireMock), Cache, Auth, Stundenplan, Klassenräume, Dateien, Chats inkl. WebSocket, Kalender …
+cd backend && mvn test        # 126 Tests: Untis-Client (WireMock), Cache, Auth, Stundenplan, Klassenräume, Dateien, Chats inkl. WebSocket, Kalender, Abwesenheiten …
 ```
 
 ```bash

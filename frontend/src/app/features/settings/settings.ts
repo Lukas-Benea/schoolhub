@@ -57,6 +57,11 @@ export class SettingsPage {
     this.save({ showWeekend: on });
   }
 
+  protected setDeadline(value: number): void {
+    const v = Math.round(Number(value));
+    if (v >= 1 && v <= 30) this.save({ excuseDeadlineDays: v });
+  }
+
   protected toggleReminder(days: number): void {
     const cur = this.settings()?.reminderDays ?? [];
     const next = cur.includes(days) ? cur.filter((d) => d !== days) : [...cur, days].sort((a, b) => b - a);

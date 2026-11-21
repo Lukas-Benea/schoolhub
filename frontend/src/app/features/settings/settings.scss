@@ -254,3 +254,29 @@ label.row {
     }
   }
 }
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  input {
+    width: 4.5rem;
+    height: 40px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    text-align: center;
+    font-weight: 700;
+    font-size: var(--t-lg);
+  }
+
+  span {
+    color: var(--ink-2);
+    margin-right: 0.25rem;
+  }
+
+  .btn {
+    font-size: var(--t-lg);
+  }
+}

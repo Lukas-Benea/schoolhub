@@ -145,6 +145,7 @@ export interface Settings {
   defaultView: 'WEEK' | 'DAY';
   showWeekend: boolean;
   reminderDays: number[];
+  excuseDeadlineDays: number;
 }
 
 export interface AdminStatus {
@@ -419,4 +420,39 @@ export interface CalendarOptions {
   subjects: { value: string; label: string }[];
   kinds: { value: EventKind; label: string }[];
   defaultReminders: number[];
+}
+
+// ── Abwesenheiten (Stufe 5) ─────────────────────────────────
+
+export type AbsenceState = 'EXCUSED' | 'HANDED_IN' | 'ONGOING' | 'OPEN' | 'OVERDUE';
+
+export interface Absence {
+  id: number;
+  startDate: string;
+  endDate: string;
+  startTime: string | null;
+  endTime: string | null;
+  fullDays: boolean;
+  schoolDays: number;
+  reason: string | null;
+  text: string | null;
+  excused: boolean;
+  excuseStatus: string | null;
+  returnDate: string;
+  deadline: string;
+  daysLeft: number;
+  state: AbsenceState;
+  handedInAt: string | null;
+}
+
+export interface AbsenceResponse {
+  supported: boolean;
+  message: string | null;
+  from: string;
+  to: string;
+  deadlineDays: number;
+  absences: Absence[];
+  summary: { total: number; open: number; overdue: number; excused: number; handedIn: number; schoolDays: number };
+  fetchedAt: string | null;
+  stale: boolean;
 }

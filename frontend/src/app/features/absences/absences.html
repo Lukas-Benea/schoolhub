@@ -1,0 +1,122 @@
+<header class="head">
+  <h1>Abwesenheiten</h1>
+  @if (data(); as d) {
+    @if (d.supported) {
+      <p>
+        Schuljahr {{ schoolYear() }}. Entschuldigungen sind {{ d.deadlineDays }} Tage ab der Gesundmeldung fällig.
+        <a routerLink="/einstellungen">Frist ändern</a>
+      </p>
+    }
+  }
+</header>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+
+@if (data(); as d) {
+  @if (!d.supported) {
+    <section class="empty">
+      <sh-icon name="clipboard" [size]="32" />
+      <p>{{ d.message }}</p>
+    </section>
+  } @else {
+    @if (pending().length) {
+      <section class="pending" aria-label="Offene Entschuldigungen">
+        @for (a of pending(); track a.id) {
+          <article class="card" [class]="a.state">
+            <div class="count" aria-hidden="true">
+              @if (a.state === 'HANDED_IN') {
+                <sh-icon name="check" [size]="30" />
+              } @else if (a.state === 'ONGOING') {
+                <sh-icon name="clock" [size]="30" />
+              } @else {
+                <strong>{{ countdown(a).big }}</strong>
+                <small>{{ countdown(a).small }}</small>
+              }
+            </div>
+            <div class="info">
+              <h2>
+                @switch (a.state) {
+                  @case ('OPEN') { Entschuldigung bis {{ fmt.weekday(a.deadline) }}, {{ fmt.dayMonth(a.deadline) }} abgeben }
+                  @case ('OVERDUE') { Frist am {{ fmt.dayMonth(a.deadline) }} abgelaufen }
+                  @case ('HANDED_IN') { Abgegeben, wartet auf Bestätigung }
+                  @case ('ONGOING') { Abwesenheit läuft noch }
+                }
+              </h2>
+              <p class="range">{{ range(a) }}</p>
+              <p class="meta">
+                {{ a.reason ?? 'Kein Grund angegeben' }}@if (a.text) {, {{ a.text }}}.
+                @if (a.state === 'HANDED_IN') {
+                  Markiert am {{ fmt.dayMonth(a.handedInAt!.slice(0, 10)) }}. Verschwindet, sobald sie in Untis als entschuldigt eingetragen ist.
+                } @else {
+                  Zurück in der Schule: {{ fmt.weekday(a.returnDate) }}, {{ fmt.dayMonth(a.returnDate) }}.
+                }
+              </p>
+              <div class="actions">
+                @if (a.state === 'HANDED_IN') {
+                  <button type="button" class="btn small" (click)="undo(a)" [disabled]="busy() === a.id">Doch nicht abgegeben</button>
+                } @else {
+                  <button type="button" class="btn small" (click)="openLetter(a)"><sh-icon name="printer" [size]="16" /> Vorlage</button>
+                  @if (a.state !== 'ONGOING') {
+                    <button type="button" class="btn primary small" (click)="markHandedIn(a)" [disabled]="busy() === a.id">
+                      <sh-icon name="check" [size]="16" /> Abgegeben
+                    </button>
+                  }
+                }
+              </div>
+            </div>
+          </article>
+        }
+      </section>
+    } @else if (d.absences.length) {
+      <p class="all-good"><sh-icon name="check" [size]="20" /> Alle Abwesenheiten sind entschuldigt.</p>
+    }
+
+    <p class="summary">
+      {{ d.summary.total }} {{ d.summary.total === 1 ? 'Abwesenheit' : 'Abwesenheiten' }} in diesem Schuljahr,
+      {{ d.summary.schoolDays }} {{ d.summary.schoolDays === 1 ? 'Schultag' : 'Schultage' }} betroffen,
+      {{ d.summary.excused }} entschuldigt.
+      @if (d.stale) { Untis ist gerade nicht erreichbar, das ist der letzte bekannte Stand. }
+    </p>
+
+    @for (g of history(); track g.month) {
+      <section class="month">
+        <h3>{{ g.month }}</h3>
+        <ul>
+          @for (a of g.items; track a.id) {
+            <li>
+              <span class="dates"><strong>{{ range(a) }}</strong><small>{{ a.reason ?? 'Ohne Grund' }}@if (a.text) {, {{ a.text }}}</small></span>
+              <span class="state" [class]="a.state">{{ stateLabel(a) }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+    } @empty {
+      <section class="empty">
+        <sh-icon name="today" [size]="32" />
+        <p>Keine Abwesenheiten in diesem Schuljahr.</p>
+      </section>
+    }
+  }
+} @else if (!error()) {
+  <div class="skeleton" style="height: 180px; max-width: 720px"></div>
+}
+
+@if (letter(); as l) {
+  <div class="backdrop" (click)="letter.set(null)"></div>
+  <section class="letter-dialog" role="dialog" aria-modal="true" aria-label="Vorlage für die Entschuldigung">
+    <header>
+      <h2>Vorlage für die Entschuldigung</h2>
+      <button type="button" class="btn ghost icon" (click)="letter.set(null)" aria-label="Schließen"><sh-icon name="close" /></button>
+    </header>
+    <p class="hint">Text bei Bedarf anpassen, ausdrucken und unterschreiben lassen.</p>
+    <label class="visually-hidden" for="letter-text">Text der Entschuldigung</label>
+    <textarea id="letter-text" [ngModel]="l.text" (ngModelChange)="letter.set({ absence: l.absence, text: $event })" rows="14"></textarea>
+    <footer>
+      <button type="button" class="btn" (click)="letter.set(null)">Schließen</button>
+      <button type="button" class="btn primary" (click)="print()"><sh-icon name="printer" [size]="18" /> Drucken</button>
+    </footer>
+  </section>
+  <div class="print-area" aria-hidden="true">{{ l.text }}</div>
+}

@@ -58,11 +58,14 @@ Legende: ⬜ offen · 🟨 in Arbeit · ✅ fertig
 - [x] Monats-, Wochen- und Listenansicht, Filter nach Art; Prüfungen im Stundenplan markiert
 - [x] „Demnächst“ auf der Startseite; am Handy neue „Mehr“-Seite für Klassen, Suche und Einstellungen
 
-## Stufe 5 – Abwesenheiten & Entschuldigungen ⬜
+## Stufe 5 – Abwesenheiten & Entschuldigungen ✅
 
-- [ ] Abwesenheiten aus Untis (inkl. Mock-Daten)
-- [ ] Entschuldigungsfrist einstellbar (Standard 7 Tage ab Gesundmeldung)
-- [ ] Hinweis „Noch 5 Tage: Entschuldigung abgeben“ auf „Heute“; verschwindet, sobald entschuldigt
+- [x] Abwesenheiten aus Untis (Web-Klassenbuch, über den 15-Minuten-Cache) inkl. Mock-Daten relativ zu heute
+- [x] Entschuldigungsfrist einstellbar (Standard 7 Tage ab Gesundmeldung)
+  - Gesundmeldung = nächster Schultag; bei kurzen Abwesenheiten (ein Tag, endet vor 13 Uhr) derselbe Tag
+- [x] Hinweis „Noch 5 Tage: Entschuldigung abgeben“ auf „Heute“ und Zähler in der Navigation; verschwindet, sobald entschuldigt
+- [x] Eigene Markierung „Abgegeben“, bis Untis die Entschuldigung verbucht (rückgängig machbar)
+- [x] Übersicht des Schuljahres nach Monaten und druckbare Vorlage für die schriftliche Entschuldigung
 
 ## Stufe 6 – Moodle-Anbindung ⬜
 
@@ -102,5 +105,5 @@ Legende: ⬜ offen · 🟨 in Arbeit · ✅ fertig
 |---|---|---|
 | Untis-Rechte | Schülerkonten dürfen `getTeachers` / `getRooms` oft nicht aufrufen (Fehler `-8509`). | Fehler abfangen, Lehrkräfte/Räume aus den Elementen des Stundenplans ableiten. |
 | Microsoft-Login | Kein Passwort vorhanden. | Login per Untis-Secret (in der Untis-App unter Profil → Freigaben → „Anzeigen“ erhältlich), daraus OTP. Mit WireMock getestet, noch nicht gegen echtes Untis. |
-| Abwesenheiten | Nicht Teil der öffentlichen JSON-RPC-API. | Stufe 5 nutzt die interne REST-API von WebUntis; Mock-Modus als Fallback. |
+| Abwesenheiten | Nicht Teil der öffentlichen JSON-RPC-API. | `/WebUntis/api/classreg/absences/students` mit derselben Sitzung; mit WireMock getestet, noch nicht gegen echtes Untis. Mock-Modus als Fallback. |
 | Moodle | Schule muss Web Services aktiviert haben. | Mock-Modus, klare Fehlermeldung. |

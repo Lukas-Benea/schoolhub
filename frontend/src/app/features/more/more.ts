@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ClassroomStore } from '../../core/classroom-store.service';
 import { PaletteService } from '../../core/palette.service';
+import { AbsenceStore } from '../../core/absence-store.service';
 import { Icon } from '../../shared/icon';
 
 /** "Mehr" am Handy: alles, was nicht in die untere Leiste passt. */
@@ -16,6 +17,11 @@ import { Icon } from '../../shared/icon';
       @if (!auth.isAdmin()) {
         <a routerLink="/klassen"><sh-icon name="users" /> <span>Klassen</span>
           @if (classrooms.unread()) { <em>{{ classrooms.unread() }} neu</em> }
+          <sh-icon name="right" [size]="18" /></a>
+      }
+      @if (auth.user()?.role === 'SCHUELER') {
+        <a routerLink="/abwesenheiten"><sh-icon name="clipboard" /> <span>Abwesenheiten</span>
+          @if (absences.open().length) { <em class="warn">{{ absences.open().length }} offen</em> }
           <sh-icon name="right" [size]="18" /></a>
       }
       <button type="button" (click)="palette.show()"><sh-icon name="search" /> <span>Suche</span><sh-icon name="right" [size]="18" /></button>
@@ -37,6 +43,7 @@ import { Icon } from '../../shared/icon';
     span { flex: 1; }
     sh-icon:first-child { color: var(--ink-2); }
     sh-icon:last-child { color: var(--ink-3); }
+    em.warn { background: var(--sub); }
     em { padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--accent); color: var(--accent-ink);
       font-style: normal; font-size: var(--t-xs); font-weight: 700; }
     .logout { color: var(--cancel); }
@@ -47,4 +54,5 @@ export class MorePage {
   protected readonly auth = inject(AuthService);
   protected readonly classrooms = inject(ClassroomStore);
   protected readonly palette = inject(PaletteService);
+  protected readonly absences = inject(AbsenceStore);
 }

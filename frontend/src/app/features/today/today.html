@@ -100,6 +100,18 @@
           </article>
         }
 
+        @if (excuses().length) {
+          <section class="reminders" aria-label="Entschuldigungen">
+            @for (a of excuses(); track a.id) {
+              <a class="reminder excuse" routerLink="/abwesenheiten" [class.overdue]="a.state === 'OVERDUE'">
+                <sh-icon name="clipboard" [size]="18" />
+                <span><strong>{{ excuseText(a.daysLeft) }}: Entschuldigung abgeben</strong>
+                  <small>für {{ a.startDate === a.endDate ? fmt.dayMonth(a.startDate) : fmt.dayMonthShort(a.startDate) + ' bis ' + fmt.dayMonth(a.endDate) }}@if (a.reason) {, {{ a.reason }}}</small></span>
+              </a>
+            }
+          </section>
+        }
+
         @if (reminders().length) {
           <section class="reminders" aria-label="Erinnerungen">
             @for (r of reminders(); track r.event.key) {

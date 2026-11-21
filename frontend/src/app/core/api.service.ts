@@ -2,7 +2,7 @@ import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  AdminStatus, AnnouncementPage, AuthConfig, CalendarEvent, CalendarOptions, CalendarResponse, EventInput, UpcomingEvent, ChatMessage, ChatSearchHit, ChatSummary, Contact, MessagePage, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
+  Absence, AbsenceResponse, AdminStatus, AnnouncementPage, AuthConfig, CalendarEvent, CalendarOptions, CalendarResponse, EventInput, UpcomingEvent, ChatMessage, ChatSearchHit, ChatSummary, Contact, MessagePage, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
   FolderEntry, Member, LoginResponse, LoginType, RefreshResponse, SearchHit, Settings,
   TimetableMeta, TimetableResponse, TodayResponse, User,
 } from './api.types';
@@ -247,5 +247,23 @@ export class Api {
 
   setEventReminders(id: number, days: number[] | null) {
     return this.http.put<CalendarEvent>(`/api/calendar/events/${id}/reminders`, { days });
+  }
+
+  // ── Abwesenheiten ─────────────────────────────────────────
+
+  absences() {
+    return this.http.get<AbsenceResponse>('/api/absences');
+  }
+
+  absenceReminders() {
+    return this.http.get<Absence[]>('/api/absences/reminders');
+  }
+
+  markHandedIn(id: number) {
+    return this.http.post<void>(`/api/absences/${id}/handed-in`, {});
+  }
+
+  undoHandedIn(id: number) {
+    return this.http.delete<void>(`/api/absences/${id}/handed-in`);
   }
 }

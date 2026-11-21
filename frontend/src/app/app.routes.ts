@@ -30,6 +30,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/calendar/calendar').then((m) => m.CalendarPage),
       },
       {
+        path: 'abwesenheiten',
+        title: 'Abwesenheiten – SchoolHub',
+        loadComponent: () => import('./features/absences/absences').then((m) => m.AbsencesPage),
+      },
+      {
         path: 'mehr',
         title: 'Mehr – SchoolHub',
         loadComponent: () => import('./features/more/more').then((m) => m.MorePage),

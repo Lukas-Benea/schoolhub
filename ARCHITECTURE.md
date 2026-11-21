@@ -44,6 +44,7 @@ schoolhub/
 │   │   │   └── UntisCache.java        # 15-Minuten-Cache
 │   │   ├── timetable/      # Mapping → Lessons, REST, Fachfarben, Notizen
 │   │   ├── today/          # Aggregation für die Startseite
+│   │   ├── absence/        # Abwesenheiten, Entschuldigungsfristen
 │   │   ├── calendar/       # Termine, Erinnerungen, Untis-Prüfungen
 │   │   ├── chat/           # Chats, Nachrichten, WebSocket (ChatSocket, ChatHub, Tickets)
 │   │   ├── classroom/      # Klassenräume, Mitglieder, Ankündigungen, Kommentare, Sync
@@ -61,6 +62,7 @@ schoolhub/
         │   ├── login/
         │   ├── today/
         │   ├── timetable/  # Woche, Tag, Stunden-Detail mit Farbe und Notiz
+        │   ├── absences/   # Fristen, Verlauf, Vorlage zum Drucken
         │   ├── calendar/   # Monat, Woche, Liste, Termin-Editor, Details mit Erinnerungen
         │   ├── chats/      # Chatliste, Unterhaltung, neuer Chat
         │   ├── classrooms/ # Klassenliste, Klassenraum mit Ankündigungen, Dateien, Mitgliedern
@@ -105,7 +107,8 @@ schoolhub/
 | **calendar_event** | id, scope (`CLASS`/`PRIVATE`), classroom_id, owner_id, kind (`SCHULARBEIT`/`TEST`/`ABGABE`/`TERMIN`), title, subject_code, description, event_date, start_time, end_time |
 | **event_reminder** | (event_id, user_id), days_before („7,3,1“) – eigene Erinnerungen je Termin |
 | user_settings.**reminder_days** | Standard-Erinnerungen, z. B. „7,3,1“ |
-| absence, excuse | Stufe 5 |
+| **absence_handed_in** | (user_id, absence_id), handed_in_at – eigene Markierung „abgegeben“; die Abwesenheiten selbst kommen live aus Untis (Cache) |
+| user_settings.**excuse_deadline_days** | Frist in Tagen ab Gesundmeldung (1–30, Standard 7) |
 | moodle_account, moodle_submission | Stufe 6 |
 | push_subscription, notification | Stufe 7 |
 | grade_entry, homework, poll, poll_vote, ical_token | Stufe 8 |
@@ -182,8 +185,16 @@ Fremde Klassenräume antworten mit **404** (nicht 403), damit ihre IDs nicht err
 | POST/PUT/DELETE | `/api/calendar/events[/{id}]` | Termin anlegen, ändern, löschen |
 | PUT | `/api/calendar/events/{id}/reminders` | eigene Erinnerungen (`{ "days": [7,3,1] }`, `null` = Standard) |
 
+### Stufe 5
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/api/absences` | Abwesenheiten des Schuljahres mit Gesundmeldung, Frist, Resttagen und Zustand (nur Schüler:innen) |
+| GET | `/api/absences/reminders` | offene und überfällige Entschuldigungen, nach Frist sortiert |
+| POST/DELETE | `/api/absences/{id}/handed-in` | „abgegeben“ markieren bzw. zurücknehmen |
+
 ### Später (Auszug)
-`/api/absences/**` · `/api/moodle/**` · `/api/push/**` · `/api/tools/**` · `/api/ical/{token}.ics`
+`/api/moodle/**` · `/api/push/**` · `/api/tools/**` · `/api/ical/{token}.ics`
 
 ## Klassenräume (Stufe 2)
 
@@ -219,6 +230,12 @@ Client ──POST /api/chats/{id}/messages► ChatResource ──(nach Commit)�
 - **Rechte:** Klassentermine sehen alle Mitglieder; eintragen dürfen Lehrkräfte und Klassensprecher:innen; ändern und löschen die Person, die eingetragen hat, sowie Lehrkräfte der Klasse. Private Termine sieht nur ihr:e Besitzer:in (fremde → 404).
 - **Erinnerungen:** pro Person Standard-Tage (Einstellungen) oder eigene Tage je Termin. `/api/calendar/upcoming` meldet `remindToday`, wenn heute einer dieser Tage ist. In Stufe 7 verschickt der Quarkus-Scheduler daraus Web-Push-Nachrichten.
 - **Stundenplan:** `TimetableService` hängt passende Klassentermine (gleicher Tag, gleiches Fach, Uhrzeit überschneidet sich) als `eventTitle`/`eventKind` an die Stunde.
+
+## Abwesenheiten (Stufe 5)
+
+- **Quelle:** `GET /WebUntis/api/classreg/absences/students?studentId=…&startDate=…&endDate=…&excuseStatusId=-1` mit der Sitzung aus `authenticate` bzw. dem Secret-Login. Nicht offiziell dokumentiert; mit WireMock getestet. Lehrkräfte und Admins bekommen `supported: false`.
+- **Fristen** (`ExcuseRules`): Gesundmeldung = nächster Werktag nach dem letzten Fehltag (kurze Abwesenheit, d. h. ein Tag und Ende vor 13 Uhr: derselbe Tag). Frist = Gesundmeldung + `excuse_deadline_days` Kalendertage. Zustände: `ONGOING` → `OPEN` → `OVERDUE`; `HANDED_IN` (eigene Markierung) und `EXCUSED` (laut Untis) beenden die Erinnerung.
+- **Stufe 7** schickt aus `/api/absences/reminders` tägliche Push-Erinnerungen.
 
 ## Sicherheit
 

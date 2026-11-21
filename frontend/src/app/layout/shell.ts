@@ -5,6 +5,7 @@ import { filter } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { ClassroomStore } from '../core/classroom-store.service';
 import { ChatStore } from '../core/chat-store.service';
+import { AbsenceStore } from '../core/absence-store.service';
 import { RealtimeService } from '../core/realtime.service';
 import { Title } from '@angular/platform-browser';
 import { ConfirmDialog } from '../shared/confirm-dialog';
@@ -36,6 +37,7 @@ export class Shell {
   protected readonly theme = inject(ThemeService);
   protected readonly classrooms = inject(ClassroomStore);
   protected readonly chats = inject(ChatStore);
+  protected readonly absences = inject(AbsenceStore);
   private readonly realtime = inject(RealtimeService);
   private readonly title = inject(Title);
 
@@ -49,6 +51,9 @@ export class Shell {
       { path: '/klassen', label: 'Klassen', icon: 'users', badge: this.classrooms.unread() },
     ];
     if (!this.auth.isAdmin()) items.push({ path: '/chats', label: 'Chats', icon: 'message', badge: this.chats.unread() });
+    if (this.auth.user()?.role === 'SCHUELER') {
+      items.push({ path: '/abwesenheiten', label: 'Abwesenheiten', icon: 'clipboard', badge: this.absences.open().length });
+    }
     if (this.auth.isAdmin()) items.push({ path: '/admin', label: 'System', icon: 'shield' });
     return items;
   });
@@ -63,7 +68,7 @@ export class Shell {
       admin
         ? { path: '/klassen', label: 'Klassen', icon: 'users', badge: this.classrooms.unread() }
         : { path: '/chats', label: 'Chats', icon: 'message', badge: this.chats.unread() },
-      { path: '/mehr', label: 'Mehr', icon: 'more', badge: admin ? 0 : this.classrooms.unread() },
+      { path: '/mehr', label: 'Mehr', icon: 'more', badge: admin ? 0 : this.classrooms.unread() + this.absences.open().length },
     ];
   });
 
@@ -83,6 +88,7 @@ export class Shell {
   constructor() {
     this.auth.refreshUser();
     this.classrooms.refresh();
+    this.absences.refresh();
     if (!this.auth.isAdmin()) {
       this.chats.refresh();
       this.realtime.start();
@@ -93,7 +99,10 @@ export class Shell {
       .events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed())
       .subscribe(() => setTimeout(() => this.applyTitle(this.chats.unread())));
     // Ungelesen-Zähler alle 2 Minuten aktualisieren (Echtzeit kommt mit den Chats in Stufe 3)
-    const timer = setInterval(() => this.classrooms.refresh(), 120_000);
+    const timer = setInterval(() => {
+      this.classrooms.refresh();
+      this.absences.refresh();
+    }, 120_000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 

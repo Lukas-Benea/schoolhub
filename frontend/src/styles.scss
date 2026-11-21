@@ -320,3 +320,29 @@ kbd {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ── Drucken: nur den Bereich .print-area ausgeben (z. B. Entschuldigung) ── */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible !important;
+  }
+
+  .print-area {
+    display: block !important;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    padding: 2.5cm 2cm;
+    color: #000;
+    background: #fff;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 12pt;
+    line-height: 1.6;
+    white-space: pre-wrap;
+  }
+}

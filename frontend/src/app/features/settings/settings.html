@@ -82,6 +82,22 @@
     </div>
     <p class="muted">{{ reminderText(s.reminderDays) }}. Bis Push-Benachrichtigungen kommen, erscheinen Erinnerungen auf der Startseite.</p>
   </section>
+
+  @if (auth.user()?.role === 'SCHUELER') {
+    <section class="group">
+      <div class="group-head">
+        <h2>Entschuldigungsfrist</h2>
+        <p class="muted">Wie viele Tage nach der Gesundmeldung deine Schule die schriftliche Entschuldigung verlangt.</p>
+      </div>
+      <div class="stepper">
+        <button type="button" class="btn icon" (click)="setDeadline(s.excuseDeadlineDays - 1)" [disabled]="s.excuseDeadlineDays <= 1" aria-label="Einen Tag weniger">−</button>
+        <label class="visually-hidden" for="deadline">Frist in Tagen</label>
+        <input id="deadline" type="number" min="1" max="30" [value]="s.excuseDeadlineDays" (change)="setDeadline($any($event.target).value)" />
+        <span>Tage</span>
+        <button type="button" class="btn icon" (click)="setDeadline(s.excuseDeadlineDays + 1)" [disabled]="s.excuseDeadlineDays >= 30" aria-label="Einen Tag mehr">+</button>
+      </div>
+    </section>
+  }
 }
 
 <section class="group">
