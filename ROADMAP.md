@@ -75,12 +75,16 @@ Legende: ⬜ offen · 🟨 in Arbeit · ✅ fertig
 - [x] Dateien direkt hochladen (Entwurf) und endgültig abgeben – nur nach Bestätigungsdialog, inkl. Eigenständigkeitserklärung, falls Moodle sie verlangt
 - [x] Mock-Modus mit Demo-Kursen der 4BHITM (`MOODLE_MODE=mock`)
 
-## Stufe 7 – Benachrichtigungen & PWA ⬜
+## Stufe 7 – Benachrichtigungen & PWA ✅
 
-- [ ] PWA: Manifest, Service Worker, installierbar, Offline-Ansicht des Stundenplans
-- [ ] Web-Push (VAPID-Schlüssel in `.env`)
-- [ ] Quarkus Scheduler prüft täglich Fristen (Prüfungen, Entschuldigungen, Moodle) und schickt Push
-- [ ] Benachrichtigungs-Einstellungen pro Kategorie
+- [x] PWA: Manifest, eigene Icons (auch „maskable“ und Apple), Service Worker, installierbar, Kurzbefehle
+- [x] Offline: Heute, Stundenplan und Kalender zeigen den zuletzt geladenen Stand; Hinweis „Du bist offline“
+- [x] Hinweis bei neuer Version mit „Jetzt neu laden“
+- [x] Web-Push mit eigener Umsetzung von RFC 8291 (Verschlüsselung) und RFC 8292 (VAPID), Schlüssel in `.env`
+- [x] Quarkus Scheduler: stündlich, je Person zur gewählten Uhrzeit (Standard 17 Uhr): Prüfungen/Termine, Moodle-Abgaben,
+      Entschuldigungsfristen, Stundenplan-Änderungen für den nächsten Schultag – jede Nachricht nur einmal
+- [x] Chat-Nachrichten als Push, wenn die App nicht offen ist
+- [x] Einstellungen pro Kategorie und Gerät, Testnachricht; beim Abmelden werden Push-Abo und Offline-Daten des Geräts gelöscht
 
 ## Stufe 8 – Extras ⬜
 

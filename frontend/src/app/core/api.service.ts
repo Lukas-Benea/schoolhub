@@ -298,4 +298,22 @@ export class Api {
   moodleSubmit(id: number, acceptStatement: boolean) {
     return this.http.post<MoodleAssignmentDetail>(`/api/moodle/assignments/${id}/submit`, { confirmed: true, acceptStatement });
   }
+
+  // ── Push ──────────────────────────────────────────────────
+
+  pushConfig() {
+    return this.http.get<{ enabled: boolean; publicKey: string | null; devices: number }>('/api/push/config');
+  }
+
+  pushSubscribe(subscription: PushSubscriptionJSON) {
+    return this.http.post<void>('/api/push/subscriptions', { ...subscription, userAgent: navigator.userAgent });
+  }
+
+  pushUnsubscribe(endpoint: string) {
+    return this.http.post<void>('/api/push/unsubscribe', { endpoint });
+  }
+
+  pushTest() {
+    return this.http.post<{ sent: number; failed: number; removed: number }>('/api/push/test', {});
+  }
 }

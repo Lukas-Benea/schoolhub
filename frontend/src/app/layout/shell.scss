@@ -238,3 +238,26 @@ nav a,
     }
   }
 }
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: -0.5rem 0 1.25rem;
+  padding: 0.625rem 1rem;
+  border-radius: var(--r-md);
+  font-size: var(--t-sm);
+  font-weight: 600;
+
+  &.offline {
+    background: var(--sub-soft);
+    color: var(--sub);
+  }
+
+  &.update {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+}

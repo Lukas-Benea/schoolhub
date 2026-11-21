@@ -2,6 +2,9 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
 import { MoodleStore } from '../../core/moodle-store.service';
+import { PushNotifications } from '../../core/push.service';
+import { PwaService } from '../../core/pwa.service';
+import { PushPrefs } from '../../core/api.types';
 import { MetaSubject, Settings } from '../../core/api.types';
 import { AuthService } from '../../core/auth.service';
 import { errorCode, errorMessage } from '../../core/errors';
@@ -22,6 +25,18 @@ export class SettingsPage {
   protected readonly auth = inject(AuthService);
   protected readonly theme = inject(ThemeService);
   protected readonly moodle = inject(MoodleStore);
+  protected readonly push = inject(PushNotifications);
+  protected readonly pwa = inject(PwaService);
+  protected readonly pushBusy = signal(false);
+  protected readonly pushMessage = signal<string | null>(null);
+  protected readonly hours = Array.from({ length: 16 }, (_, i) => i + 6);
+  protected readonly categories: { key: keyof Omit<PushPrefs, 'hour'>; label: string; hint: string; students?: boolean }[] = [
+    { key: 'exams', label: 'Prüfungen und Termine', hint: 'laut deinen Erinnerungstagen' },
+    { key: 'moodle', label: 'Moodle-Abgaben', hint: 'solange sie nicht abgegeben sind' },
+    { key: 'excuses', label: 'Entschuldigungen', hint: 'vor Ablauf der Frist', students: true },
+    { key: 'timetable', label: 'Stundenplan-Änderungen', hint: 'Entfall und Vertretung am nächsten Schultag' },
+    { key: 'chat', label: 'Chat-Nachrichten', hint: 'sofort, wenn die App nicht offen ist' },
+  ];
 
   protected readonly settings = signal<Settings | null>(null);
   protected readonly subjects = signal<MetaSubject[]>([]);
@@ -63,6 +78,42 @@ export class SettingsPage {
   protected setDeadline(value: number): void {
     const v = Math.round(Number(value));
     if (v >= 1 && v <= 30) this.save({ excuseDeadlineDays: v });
+  }
+
+  protected async togglePush(): Promise<void> {
+    this.pushBusy.set(true);
+    this.pushMessage.set(null);
+    try {
+      if (this.push.state() === 'on') await this.push.disable();
+      else await this.push.enable();
+    } catch (e) {
+      this.pushMessage.set(
+        typeof Notification !== 'undefined' && Notification.permission === 'denied'
+          ? 'Benachrichtigungen sind im Browser blockiert. Erlaube sie in den Website-Einstellungen und versuch es erneut.'
+          : (e as Error).message || 'Das hat nicht geklappt.',
+      );
+    } finally {
+      this.pushBusy.set(false);
+    }
+  }
+
+  protected async testPush(): Promise<void> {
+    try {
+      const r = await this.push.test();
+      this.pushMessage.set(r.sent ? 'Testnachricht verschickt. Sie sollte gleich erscheinen.' : 'Kein Gerät hat die Nachricht angenommen.');
+    } catch (e) {
+      this.pushMessage.set(errorMessage(e));
+    }
+  }
+
+  protected setPushPref(key: keyof Omit<PushPrefs, 'hour'>, value: boolean): void {
+    const p = this.settings()?.push;
+    if (p) this.save({ push: { ...p, [key]: value } });
+  }
+
+  protected setPushHour(hour: number): void {
+    const p = this.settings()?.push;
+    if (p) this.save({ push: { ...p, hour: Number(hour) } });
   }
 
   protected toggleReminder(days: number): void {

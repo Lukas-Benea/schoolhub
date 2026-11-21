@@ -146,6 +146,16 @@ export interface Settings {
   showWeekend: boolean;
   reminderDays: number[];
   excuseDeadlineDays: number;
+  push: PushPrefs;
+}
+
+export interface PushPrefs {
+  exams: boolean;
+  excuses: boolean;
+  moodle: boolean;
+  timetable: boolean;
+  chat: boolean;
+  hour: number;
 }
 
 export interface AdminStatus {

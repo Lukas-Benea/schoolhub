@@ -89,8 +89,8 @@ public class PushService {
         ObjectNode note = root.putObject("notification");
         note.put("title", n.title());
         note.put("body", n.body());
-        note.put("icon", "/icons/icon-192.png");
-        note.put("badge", "/icons/badge-96.png");
+        note.put("icon", "/icons/icon-192x192.png");
+        note.put("badge", "/icons/badge-96x96.png");
         note.put("lang", "de");
         if (n.tag() != null) {
             note.put("tag", n.tag());

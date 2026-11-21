@@ -20,4 +20,5 @@ sed \
   -e "s|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=$(alnum 16)|" \
   .env.example > .env
 
-echo ".env erstellt. Admin-Passwort steht in .env (ADMIN_PASSWORD)."
+./scripts/setup-vapid.sh >/dev/null
+echo ".env erstellt (inkl. Push-Schlüssel). Admin-Passwort steht in .env (ADMIN_PASSWORD)."

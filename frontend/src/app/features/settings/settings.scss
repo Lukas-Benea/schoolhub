@@ -280,3 +280,24 @@ label.row {
     font-size: var(--t-lg);
   }
 }
+
+.push-prefs {
+  display: grid;
+  gap: 0.875rem;
+  margin-top: 0.25rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--line);
+}
+
+.hour {
+  height: 40px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.test,
+.install {
+  justify-self: start;
+}

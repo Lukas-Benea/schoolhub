@@ -46,6 +46,7 @@ schoolhub/
 │   │   ├── today/          # Aggregation für die Startseite
 │   │   ├── absence/        # Abwesenheiten, Entschuldigungsfristen
 │   │   ├── moodle/         # Moodle-Client, Mock, Aufgaben und Abgaben
+│   │   ├── push/           # Web-Push (Krypto, VAPID, Versand), Erinnerungs-Scheduler
 │   │   ├── calendar/       # Termine, Erinnerungen, Untis-Prüfungen
 │   │   ├── chat/           # Chats, Nachrichten, WebSocket (ChatSocket, ChatHub, Tickets)
 │   │   ├── classroom/      # Klassenräume, Mitglieder, Ankündigungen, Kommentare, Sync
@@ -112,7 +113,9 @@ schoolhub/
 | **absence_handed_in** | (user_id, absence_id), handed_in_at – eigene Markierung „abgegeben“; die Abwesenheiten selbst kommen live aus Untis (Cache) |
 | user_settings.**excuse_deadline_days** | Frist in Tagen ab Gesundmeldung (1–30, Standard 7) |
 | **moodle_account** | user_id (PK), base_url, token_enc (AES-GCM), moodle_user_id, full_name, site_name, connected_at – Aufgaben und Abgaben kommen live aus Moodle (Cache) |
-| push_subscription, notification | Stufe 7 |
+| **push_subscription** | id, user_id, endpoint (unique), p256dh, auth, user_agent, last_success_at, failure_count |
+| **push_log** | (user_id, dedupe_key), sent_at – verhindert doppelte Erinnerungen |
+| user_settings.**push_*** | push_exams, push_excuses, push_moodle, push_timetable, push_chat, push_hour (6–21) |
 | grade_entry, homework, poll, poll_vote, ical_token | Stufe 8 |
 
 ## API-Übersicht
@@ -206,8 +209,18 @@ Fremde Klassenräume antworten mit **404** (nicht 403), damit ihre IDs nicht err
 | POST | `/api/moodle/assignments/{id}/draft` | Dateien als Entwurf speichern (multipart `files`, ersetzt den Entwurf) |
 | POST | `/api/moodle/assignments/{id}/submit` | endgültig abgeben – nur mit `{"confirmed": true}` (+ `acceptStatement`) |
 
+### Stufe 7
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/api/push/config` | Push eingerichtet?, öffentlicher VAPID-Schlüssel, Anzahl eigener Geräte |
+| POST | `/api/push/subscriptions` | Gerät anmelden (Format von `PushSubscription.toJSON()`) |
+| POST | `/api/push/unsubscribe` | Gerät abmelden (`{ "endpoint": … }`) |
+| POST | `/api/push/test` | Testnachricht an alle eigenen Geräte |
+| GET/PUT | `/api/settings` (`push`) | Kategorien und Uhrzeit |
+
 ### Später (Auszug)
-`/api/push/**` · `/api/tools/**` · `/api/ical/{token}.ics`
+`/api/tools/**` · `/api/ical/{token}.ics`
 
 ## Klassenräume (Stufe 2)
 
@@ -257,6 +270,25 @@ Client ──POST /api/chats/{id}/messages► ChatResource ──(nach Commit)�
 - **Abgeben in zwei Schritten:** Hochladen speichert einen Entwurf; die endgültige Abgabe verlangt im Backend `confirmed: true` und im Frontend einen Dialog mit Häkchen (plus Eigenständigkeitserklärung, falls die Aufgabe sie fordert).
 - **Cache:** Aufgabenliste inkl. Abgabestand höchstens alle 15 Minuten (nur Aufgaben mit Frist in −45 … +120 Tagen); nach eigenem Upload oder Abgabe sofort neu.
 - **Kalender:** Fristen erscheinen als Quelle `MOODLE`; bereits abgegebene sind als `done` markiert und erinnern nicht mehr.
+
+## Push & PWA (Stufe 7)
+
+```
+Scheduler (jede volle Stunde) ──► ReminderJob ──► Kalender, Abwesenheiten, Stundenplan, Moodle
+                                        │  push_log (einmalig je Nachricht)
+                                        ▼
+                                   PushService ──► WebPushCrypto (RFC 8291) + VAPID (RFC 8292)
+                                        │
+                                        ▼
+                     Push-Dienst des Browsers (FCM, Mozilla, Apple) ──► Service Worker ──► Benachrichtigung
+```
+
+- **Verschlüsselung:** eigene Umsetzung mit JDK-Kryptografie (ECDH P-256, HKDF-SHA256, AES-128-GCM), geprüft mit dem Testvektor aus RFC 8291. Der Push-Dienst sieht nur verschlüsselte Daten.
+- **VAPID:** ES256-JWT mit `aud` = Push-Dienst, 12 h gültig. Schlüssel aus `.env` (`scripts/setup-vapid.sh`); fehlen sie, ist Push im Betrieb aus.
+- **Schutz:** Endpunkte nur von bekannten Push-Diensten (Allowlist, HTTPS). Antwortet ein Dienst mit 404/410, wird das Abo gelöscht; nach 10 Fehlschlägen in Folge ebenfalls.
+- **Inhalt:** im Format des Angular-Service-Workers (`notification` + `onActionClick`), Antippen öffnet die passende Seite (z. B. `/abwesenheiten`).
+- **Chat:** Push nur an Mitglieder ohne offene WebSocket-Verbindung; gleiche Chats ersetzen ihre Benachrichtigung (`tag`).
+- **PWA:** `@angular/service-worker`. App-Shell wird vorab geladen; `/api/today`, `/api/timetable*`, `/api/calendar*`, `/api/settings`, `/api/auth/me` nach „Netz zuerst, sonst Cache“ (14 Tage). nginx liefert `ngsw-worker.js`, `ngsw.json` und das Manifest ohne Cache aus. Beim Abmelden werden Daten-Caches und Push-Abo des Geräts entfernt.
 
 ## Sicherheit
 

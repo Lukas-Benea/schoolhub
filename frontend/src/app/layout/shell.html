@@ -45,6 +45,15 @@
 </aside>
 
 <main id="main" class="content">
+  @if (!pwa.online()) {
+    <p class="banner offline" role="status">Du bist offline. Du siehst den zuletzt geladenen Stand von Stundenplan, Heute und Kalender.</p>
+  }
+  @if (pwa.updateReady()) {
+    <p class="banner update" role="status">
+      Eine neue Version von SchoolHub ist da.
+      <button type="button" class="btn small" (click)="pwa.reload()">Jetzt neu laden</button>
+    </p>
+  }
   <router-outlet />
 </main>
 

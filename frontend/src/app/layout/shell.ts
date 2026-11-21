@@ -7,6 +7,8 @@ import { ClassroomStore } from '../core/classroom-store.service';
 import { ChatStore } from '../core/chat-store.service';
 import { AbsenceStore } from '../core/absence-store.service';
 import { MoodleStore } from '../core/moodle-store.service';
+import { PwaService } from '../core/pwa.service';
+import { PushNotifications } from '../core/push.service';
 import { RealtimeService } from '../core/realtime.service';
 import { Title } from '@angular/platform-browser';
 import { ConfirmDialog } from '../shared/confirm-dialog';
@@ -40,6 +42,8 @@ export class Shell {
   protected readonly chats = inject(ChatStore);
   protected readonly absences = inject(AbsenceStore);
   protected readonly moodle = inject(MoodleStore);
+  protected readonly pwa = inject(PwaService);
+  private readonly push = inject(PushNotifications);
   private readonly realtime = inject(RealtimeService);
   private readonly title = inject(Title);
 
@@ -93,6 +97,7 @@ export class Shell {
     this.classrooms.refresh();
     this.absences.refresh();
     this.moodle.refresh();
+    this.push.refresh();
     if (!this.auth.isAdmin()) {
       this.chats.refresh();
       this.realtime.start();

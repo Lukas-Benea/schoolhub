@@ -30,6 +30,81 @@
   }
 </section>
 
+<section class="group">
+  <div class="group-head">
+    <h2>Benachrichtigungen</h2>
+    <p class="muted">Erinnerungen und Nachrichten auf diesem Gerät, auch wenn SchoolHub geschlossen ist.</p>
+  </div>
+  @switch (push.state()) {
+    @case ('unsupported') {
+      <p class="muted">
+        @if (push.iosNeedsInstall) {
+          Auf dem iPhone funktionieren Benachrichtigungen nur, wenn du SchoolHub installierst: in Safari auf „Teilen“
+          und dann „Zum Home-Bildschirm“ tippen.
+        } @else {
+          Dieser Browser unterstützt keine Push-Benachrichtigungen (oder die App läuft im Entwicklungsmodus).
+        }
+      </p>
+    }
+    @case ('server-off') {
+      <p class="muted">Push ist auf diesem Server noch nicht eingerichtet (VAPID-Schlüssel fehlen in der .env).</p>
+    }
+    @default {
+      <label class="row">
+        <div>
+          <strong>Auf diesem Gerät</strong>
+          <span class="muted">
+            @if (push.state() === 'denied') { Im Browser blockiert. }
+            @else if (push.state() === 'on') { Eingeschaltet. }
+            @else { Ausgeschaltet. }
+          </span>
+        </div>
+        <input type="checkbox" class="switch" [checked]="push.state() === 'on'" (change)="togglePush()"
+          [disabled]="pushBusy() || push.state() === 'denied'" />
+      </label>
+      @if (push.state() === 'on') {
+        <button type="button" class="btn small test" (click)="testPush()">Testnachricht senden</button>
+      }
+    }
+  }
+  @if (pushMessage()) { <p class="muted push-msg" role="status">{{ pushMessage() }}</p> }
+
+  @if (settings(); as s) {
+    <div class="push-prefs">
+      @for (c of categories; track c.key) {
+        @if (!c.students || auth.user()?.role === 'SCHUELER') {
+          <label class="row">
+            <div><strong>{{ c.label }}</strong><span class="muted">{{ c.hint }}</span></div>
+            <input type="checkbox" class="switch" [checked]="s.push[c.key]" (change)="setPushPref(c.key, $any($event.target).checked)" />
+          </label>
+        }
+      }
+      <label class="row">
+        <div><strong>Tägliche Erinnerung um</strong><span class="muted">Prüfungen, Abgaben, Entschuldigungen und Änderungen für morgen</span></div>
+        <select class="hour" [value]="s.push.hour" (change)="setPushHour($any($event.target).value)" aria-label="Uhrzeit der täglichen Erinnerung">
+          @for (h of hours; track h) { <option [value]="h" [selected]="h === s.push.hour">{{ h }}:00 Uhr</option> }
+        </select>
+      </label>
+    </div>
+  }
+</section>
+
+@if (pwa.canInstall() || !pwa.installed()) {
+  <section class="group">
+    <div class="group-head">
+      <h2>App installieren</h2>
+      <p class="muted">SchoolHub läuft dann wie eine eigene App, mit Symbol am Home-Bildschirm und Stundenplan auch offline.</p>
+    </div>
+    @if (pwa.canInstall()) {
+      <button type="button" class="btn primary install" (click)="pwa.install()">SchoolHub installieren</button>
+    } @else {
+      <p class="muted">
+        iPhone: in Safari „Teilen“ und dann „Zum Home-Bildschirm“. Android und Chrome am Computer: im Browsermenü „App installieren“.
+      </p>
+    }
+  </section>
+}
+
 @if (!auth.isAdmin()) {
   <section class="group">
     <div class="group-head">

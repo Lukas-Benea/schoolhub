@@ -4,8 +4,9 @@
 Klassenkommunikation (wie Teams) und Abgaben (wie Moodle) in einer App: am Desktop und am Handy,
 hell und dunkel.
 
-> Status: **Stufe 6 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite, Stundenplan,
-> Klassenräume, Chats in Echtzeit, Prüfungskalender, Abwesenheiten und Moodle-Abgaben.
+> Status: **Stufe 7 von 9** ist fertig: Login, Untis-Anbindung, „Heute“-Startseite, Stundenplan,
+> Klassenräume, Chats in Echtzeit, Prüfungskalender, Abwesenheiten, Moodle-Abgaben,
+> Push-Benachrichtigungen und installierbare App (PWA).
 > Was noch kommt, steht in der [Roadmap](ROADMAP.md).
 
 <!-- Screenshots: Bilder in docs/screenshots/ ablegen, dann die Platzhalter ersetzen -->
@@ -49,6 +50,11 @@ hell und dunkel.
 - **Moodle-Abgaben**: Alle Aufgaben aus Moodle mit Frist und Stand (offen, Entwurf, überfällig,
   abgegeben, bewertet). Fristen erscheinen auch im Kalender. Dateien lassen sich direkt hochladen,
   und die endgültige Abgabe geht erst nach einem Bestätigungsdialog raus.
+- **Benachrichtigungen und App**: SchoolHub lässt sich am Handy und Computer installieren und zeigt
+  Stundenplan, Heute und Kalender auch offline. Jeden Tag zur gewünschten Uhrzeit kommen Erinnerungen
+  per Push: Prüfungen, Moodle-Abgaben, Entschuldigungsfristen und Änderungen für morgen. Chat-Nachrichten
+  kommen sofort. Die Verschlüsselung (RFC 8291/8292) ist selbst umgesetzt und mit den offiziellen
+  Testvektoren geprüft.
 - **Demo-Modus**: eine erfundene Beispielschule (HTL, vier Klassen, 13 Lehrkräfte, Vertretungen
   und Entfälle jede Woche, Klassenlisten, Beispiel-Ankündigungen und Unterlagen). So lässt sich die
   App ganz ohne Untis-Zugang vorführen.
@@ -101,6 +107,16 @@ Benutzername, Passwort und Secret stehen **nicht** in der `.env`. Sie werden bei
 und im Backend mit AES-256-GCM verschlüsselt gespeichert, damit es sich nach Ablauf der
 Untis-Sitzung selbst neu anmelden kann. Sie erreichen nie das Frontend und stehen nie in Logs.
 
+## Push-Benachrichtigungen
+
+`./scripts/setup-env.sh` erzeugt die nötigen VAPID-Schlüssel automatisch. Bei einer älteren `.env`
+fügt `./scripts/setup-vapid.sh` sie nachträglich hinzu. Danach das Backend neu starten und in der App
+unter **Einstellungen → Benachrichtigungen** einschalten.
+
+- Push und Offline funktionieren nur im Produktions-Build (Docker, http://localhost:8080), nicht mit `ng serve`.
+- iPhone/iPad (ab iOS 16.4): nur als installierte App (Safari → Teilen → Zum Home-Bildschirm).
+- Für andere Geräte im WLAN braucht es HTTPS (Browser erlauben Service Worker sonst nur auf `localhost`).
+
 ## Mit Moodle verbinden
 
 1. In der `.env` `MOODLE_MODE=real` und `MOODLE_URL=https://moodle.eure-schule.at` eintragen und das Backend neu starten.
@@ -119,7 +135,7 @@ Voraussetzung: Die Schule hat die Moodle-App freigeschaltet (dann sind die Web-S
 | API-Dokumentation (Swagger UI) | – | http://localhost:8081/api/docs |
 
 ```bash
-cd backend && mvn test        # 144 Tests: Untis- und Moodle-Client (WireMock), Cache, Auth, Stundenplan, Klassenräume, Dateien, Chats inkl. WebSocket, Kalender, Abwesenheiten, Abgaben …
+cd backend && mvn test        # 156 Tests: Untis-/Moodle-Client (WireMock), Auth, Stundenplan, Klassen, Dateien, Chats inkl. WebSocket, Kalender, Abwesenheiten, Abgaben, Push (Ende-zu-Ende) …
 ```
 
 ```bash
