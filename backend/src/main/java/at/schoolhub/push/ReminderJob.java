@@ -147,6 +147,17 @@ public class ReminderJob {
                         Notification.reminder(title, body, url, u.event().key())));
             }
         }
+        // 2b. Eigene Hausübungen, die morgen fällig sind
+        if (prefs.pushExams) {
+            LocalDate tomorrow = today.plusDays(1);
+            List<at.schoolhub.homework.Homework> hw = QuarkusTransaction.requiringNew().call(() ->
+                    at.schoolhub.homework.Homework.list("userId = ?1 and doneAt is null and dueDate = ?2", user.id, tomorrow));
+            for (var h : hw) {
+                items.add(new Item("homework:" + h.id + ":" + tomorrow,
+                        Notification.reminder("Hausübung für morgen" + (h.subjectCode != null ? " (" + h.subjectCode + ")" : "") + ": " + h.title,
+                                h.notes != null ? h.notes : "Noch nicht als erledigt markiert.", "/hausuebungen", "homework-" + h.id)));
+            }
+        }
         // 3. Stundenplan-Änderungen am nächsten Schultag
         if (prefs.pushTimetable && user.role != Role.ADMIN && QuarkusTransaction.requiringNew().call(() -> credentials.exists(user.id))) {
             LocalDate next = nextSchoolDay(today);

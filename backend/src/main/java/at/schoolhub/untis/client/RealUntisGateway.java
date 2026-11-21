@@ -75,6 +75,24 @@ public class RealUntisGateway implements UntisGateway {
         });
     }
 
+    /** Raumpläne aller Räume eines Tages (eine Sitzung). Braucht in Untis das Recht, Raumpläne zu sehen. */
+    @Override
+    public java.util.Map<String, List<java.time.LocalTime>> roomUsage(UntisLogin login, LocalDate date) {
+        return withSession(login, (client, session) -> {
+            java.util.Map<String, List<java.time.LocalTime>> out = new java.util.TreeMap<>();
+            List<Element> rooms = client.getRooms();
+            if (rooms.size() > 200) rooms = rooms.subList(0, 200);
+            for (Element r : rooms) {
+                List<java.time.LocalTime> used = new java.util.ArrayList<>();
+                for (UntisPeriod p : client.getTimetable(r.id(), 4, date, date)) {
+                    if (!"cancelled".equalsIgnoreCase(p.code())) used.add(p.start());
+                }
+                out.put(r.name(), used);
+            }
+            return out;
+        });
+    }
+
     @Override
     public String sourceName() {
         return "untis";

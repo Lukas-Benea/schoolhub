@@ -190,12 +190,48 @@ public class ChatService {
         List<ReadState> readStates = people.stream().filter(id -> reads.containsKey(id))
                 .map(id -> new ReadState(id, names.get(id), reads.get(id))).toList();
 
-        return new MessagePage(slice.stream().map(m -> dto(m, files.getOrDefault(m.id, List.of()), labels)).toList(),
+        Map<Long, ChatDtos.PollDto> polls = polls(slice.stream().map(m -> m.id).toList(), me.id);
+        return new MessagePage(slice.stream().map(m -> dto(m, files.getOrDefault(m.id, List.of()), labels, polls.get(m.id))).toList(),
                 more, readStates, people.size());
     }
 
     public MessageDto toDto(ChatMessage m, List<ChatAttachment> files, Chat c) {
-        return dto(m, files, labels(c));
+        return dto(m, files, labels(c), polls(List.of(m.id), null).get(m.id));
+    }
+
+    // ── Umfragen ──────────────────────────────────────────────
+
+    /** Umfragen zu Nachrichten; {@code me} = für wen (eigene Stimmen), null bei Live-Ereignissen. */
+    public Map<Long, ChatDtos.PollDto> polls(List<Long> messageIds, Long me) {
+        if (messageIds.isEmpty()) return Map.of();
+        List<ChatPoll> polls = ChatPoll.list("messageId in ?1", messageIds);
+        if (polls.isEmpty()) return Map.of();
+        List<Long> pollIds = polls.stream().map(p -> p.messageId).toList();
+        List<ChatPollOption> options = ChatPollOption.list("messageId in ?1 order by position", pollIds);
+        List<Long> optionIds = options.stream().map(o -> o.id).toList();
+        List<ChatPollVote> votes = optionIds.isEmpty() ? List.of() : ChatPollVote.list("id.optionId in ?1", optionIds);
+        java.util.Set<Long> voterIds = votes.stream().map(v -> v.id.userId).collect(Collectors.toSet());
+        Map<Long, String> names = voterIds.isEmpty() ? Map.of() : AppUser.<AppUser>list("id in ?1", voterIds).stream()
+                .collect(Collectors.toMap(u -> u.id, u -> u.displayName));
+        Map<Long, Long> senders = ChatMessage.<ChatMessage>list("id in ?1", pollIds).stream()
+                .collect(Collectors.toMap(m -> m.id, m -> m.sender.id));
+        Map<Long, ChatDtos.PollDto> out = new java.util.HashMap<>();
+        for (ChatPoll p : polls) {
+            List<ChatPollOption> opts = options.stream().filter(o -> o.messageId.equals(p.messageId)).toList();
+            java.util.Set<Long> pollVoters = new java.util.HashSet<>();
+            List<Long> mine = new ArrayList<>();
+            List<ChatDtos.PollOptionDto> dtos = new ArrayList<>();
+            for (ChatPollOption o : opts) {
+                List<ChatPollVote> v = votes.stream().filter(x -> x.id.optionId.equals(o.id)).toList();
+                v.forEach(x -> pollVoters.add(x.id.userId));
+                if (me != null && v.stream().anyMatch(x -> x.id.userId.equals(me))) mine.add(o.id);
+                dtos.add(new ChatDtos.PollOptionDto(o.id, o.text, v.size(),
+                        p.anonymous ? List.of() : v.stream().map(x -> names.getOrDefault(x.id.userId, "?")).sorted(GERMAN).toList()));
+            }
+            out.put(p.messageId, new ChatDtos.PollDto(p.question, p.multiple, p.anonymous, p.closed, dtos, pollVoters.size(),
+                    me == null ? List.of() : mine, me != null && me.equals(senders.get(p.messageId)) && !p.closed));
+        }
+        return out;
     }
 
     /** Setzt den Lesestand (nur vorwärts) und informiert die anderen. */
@@ -248,12 +284,13 @@ public class ChatService {
 
     // ── Hilfen ────────────────────────────────────────────────
 
-    private MessageDto dto(ChatMessage m, List<ChatAttachment> files, Map<Long, String> labels) {
+    private MessageDto dto(ChatMessage m, List<ChatAttachment> files, Map<Long, String> labels, ChatDtos.PollDto poll) {
         boolean deleted = m.deletedAt != null;
         return new MessageDto(m.id, m.chatId, new UserRef(m.sender.id, m.sender.displayName, labels.get(m.sender.id)),
                 deleted ? null : m.body, m.createdAt, deleted,
                 deleted ? List.of() : files.stream().map(f -> new AttachmentDto(f.id, f.originalName, f.contentType,
-                        f.sizeBytes, ContentTypes.inline(f.contentType))).toList());
+                        f.sizeBytes, ContentTypes.inline(f.contentType))).toList(),
+                deleted ? null : poll);
     }
 
     /** Rollenbezeichnung je Person in diesem Chat (für Gruppenchats). */
@@ -283,6 +320,7 @@ public class ChatService {
 
     static String preview(ChatMessage m) {
         if (m.deletedAt != null) return "Nachricht gelöscht";
+        if (ChatPoll.findById(m.id) != null) return "Umfrage: " + (m.body == null ? "" : m.body);
         String body = m.body == null ? "" : m.body.replaceAll("\\s+", " ").strip();
         if (body.isEmpty()) {
             long n = ChatAttachment.count("messageId", m.id);

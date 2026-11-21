@@ -47,6 +47,10 @@ public class UserSettings extends PanacheEntityBase {
     @Column(name = "push_hour", nullable = false)
     public int pushHour = 17;
 
+    /** Geheimer Schlüssel für den iCal-Abo-Link (null = kein Abo). */
+    @Column(name = "ical_token", unique = true)
+    public String icalToken;
+
     @Column(name = "updated_at")
     public Instant updatedAt = Instant.now();
 

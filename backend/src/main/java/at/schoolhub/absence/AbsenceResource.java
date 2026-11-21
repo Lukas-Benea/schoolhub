@@ -27,11 +27,20 @@ public class AbsenceResource {
     AbsenceService service;
     @Inject
     CurrentUser currentUser;
+    @Inject
+    AbsenceStats stats;
 
     /** Alle Abwesenheiten des laufenden Schuljahres mit Fristen. */
     @GET
     public AbsenceResponse list() {
         return service.list(currentUser.get());
+    }
+
+    /** Fehlstunden-Ampel: versäumte Stunden je Fach im laufenden Semester. */
+    @GET
+    @Path("/stats")
+    public AbsenceStats.Stats stats() {
+        return stats.stats(currentUser.get());
     }
 
     /** Offene und überfällige Entschuldigungen (für die Startseite). */

@@ -137,7 +137,9 @@ public class TimetableService {
     // ── intern ────────────────────────────────────────────────
 
     Cached<List<UntisPeriod>> week(Long userId, UntisLogin login, LocalDate monday) {
-        return cache.get(userId, weekKey(monday), cache.timetableTtl(), PERIODS,
+        // Abgeschlossene Wochen ändern sich kaum – sie werden einen Tag lang zwischengespeichert
+        java.time.Duration ttl = monday.plusDays(6).isBefore(time.today()) ? java.time.Duration.ofHours(24) : cache.timetableTtl();
+        return cache.get(userId, weekKey(monday), ttl, PERIODS,
                 () -> untis.get().timetable(login, monday, monday.plusDays(6)));
     }
 

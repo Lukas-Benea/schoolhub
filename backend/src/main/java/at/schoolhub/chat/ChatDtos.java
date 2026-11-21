@@ -22,7 +22,27 @@ public final class ChatDtos {
     }
 
     public record MessageDto(Long id, Long chatId, UserRef sender, String body, Instant createdAt, boolean deleted,
-                             List<AttachmentDto> attachments) {
+                             List<AttachmentDto> attachments, PollDto poll) {
+    }
+
+    public record PollOptionDto(Long id, String text, int votes, List<String> voters) {
+    }
+
+    /** Umfrage mit Ergebnis. {@code myVotes} ist nur in persönlichen Antworten gefüllt, nie in Live-Ereignissen. */
+    public record PollDto(String question, boolean multiple, boolean anonymous, boolean closed, List<PollOptionDto> options,
+                          int totalVoters, List<Long> myVotes, boolean canClose) {
+    }
+
+    public record PollRequest(String question, List<String> options, boolean multiple, boolean anonymous) {
+    }
+
+    public record VoteRequest(List<Long> optionIds) {
+    }
+
+    public record PollEvent(String type, Long chatId, Long messageId, PollDto poll) {
+        public PollEvent(Long chatId, Long messageId, PollDto poll) {
+            this("poll", chatId, messageId, poll);
+        }
     }
 
     public record ReadState(Long userId, String name, long lastReadId) {

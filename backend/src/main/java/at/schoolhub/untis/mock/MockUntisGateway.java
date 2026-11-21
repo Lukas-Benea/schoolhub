@@ -132,6 +132,21 @@ public class MockUntisGateway implements UntisGateway {
                 reason, text, excused, status);
     }
 
+    /** Belegung aus den Stundenplänen aller Demo-Klassen (Raumänderungen und Entfall berücksichtigt). */
+    @Override
+    public java.util.Map<String, List<java.time.LocalTime>> roomUsage(UntisLogin login, LocalDate date) {
+        authenticate(login);
+        java.util.Map<String, List<java.time.LocalTime>> out = new java.util.TreeMap<>();
+        MockSchool.ROOMS.forEach(r -> out.put(r.name(), new ArrayList<>()));
+        for (Element k : MockSchool.KLASSEN) {
+            for (UntisPeriod p : classTimetable(k.name(), date, date)) {
+                if ("cancelled".equals(p.code())) continue;
+                p.rooms().forEach(r -> out.computeIfAbsent(r.name(), x -> new ArrayList<>()).add(p.start()));
+            }
+        }
+        return out;
+    }
+
     @Override
     public String sourceName() {
         return "mock";

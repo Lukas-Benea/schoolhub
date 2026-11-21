@@ -23,6 +23,12 @@ public interface UntisGateway {
 
     MasterData masterData(UntisLogin login);
 
+    /**
+     * Raumbelegung eines Tages: Raumkürzel → belegte Zeitraster-Einheiten (Startzeiten).
+     * Wirft {@code NO_RIGHT}, wenn das Konto fremde Raumpläne nicht sehen darf.
+     */
+    java.util.Map<String, java.util.List<java.time.LocalTime>> roomUsage(UntisLogin login, LocalDate date);
+
     /** Abwesenheiten der angemeldeten Schülerin bzw. des Schülers. */
     List<UntisModels.UntisAbsence> absences(UntisLogin login, LocalDate from, LocalDate to);
 
