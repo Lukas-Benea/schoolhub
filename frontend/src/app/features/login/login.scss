@@ -1,0 +1,312 @@
+:host {
+  display: block;
+}
+
+.page {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+}
+
+.panel {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 2.5rem 1.5rem;
+  background: var(--surface);
+}
+
+.form-wrap {
+  width: min(400px, 100%);
+  display: grid;
+  gap: 1.25rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 800;
+  font-size: var(--t-lg);
+  letter-spacing: -0.03em;
+  margin-bottom: 0.75rem;
+}
+
+.mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background:
+    linear-gradient(#fff, #fff) 15px 15px / 9px 9px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 6px, rgba(255, 255, 255, 0.35) 6px 7px),
+    repeating-linear-gradient(0deg, transparent 0 6px, rgba(255, 255, 255, 0.35) 6px 7px),
+    var(--accent);
+}
+
+h1 {
+  font-size: var(--t-3xl);
+  letter-spacing: -0.035em;
+}
+
+.lead {
+  color: var(--ink-2);
+  margin-top: -0.75rem;
+
+  .school {
+    display: block;
+    font-weight: 600;
+    color: var(--ink);
+  }
+}
+
+.demo-title {
+  font-weight: 600;
+  font-size: var(--t-sm);
+  margin-bottom: 0.5rem;
+}
+
+.personas {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.persona {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 120ms, background 120ms;
+
+  &:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  &:disabled {
+    cursor: wait;
+  }
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-weight: 700;
+  color: #fff;
+  background: var(--accent);
+
+  &.LEHRER { background: var(--exam); }
+  &.ADMIN { background: var(--ink-2); }
+}
+
+.who {
+  flex: 1;
+  display: grid;
+  line-height: 1.3;
+
+  small {
+    color: var(--ink-3);
+    font-size: var(--t-xs);
+  }
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+  color: var(--ink-3);
+  font-size: var(--t-xs);
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+
+  button {
+    height: 36px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    font-weight: 600;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
+    cursor: pointer;
+
+    &[aria-selected='true'] {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow-1);
+    }
+  }
+}
+
+form {
+  display: grid;
+  gap: 1rem;
+}
+
+.school-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.submit {
+  height: 46px;
+  font-size: var(--t-md);
+}
+
+.link {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.local {
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--accent);
+  animation: spin 700ms linear infinite;
+
+  &.light {
+    border-color: rgba(255, 255, 255, 0.4);
+    border-top-color: #fff;
+  }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── rechte Seite: Heftblatt mit Stundenplan-Skizze ───────── */
+
+.art {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2.5rem;
+  padding: 3rem;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.09) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.09) 0 1px, transparent 1px 24px),
+    #2f45e0;
+  color: #fff;
+}
+
+.sheet {
+  width: min(440px, 90%);
+  padding: 1.25rem;
+  border-radius: var(--r-lg);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 30px 60px -20px rgba(9, 16, 80, 0.55);
+  transform: rotate(-2.5deg);
+}
+
+.sheet-head {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: #4a5063;
+  text-align: center;
+}
+
+.sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(4, 46px);
+  gap: 6px;
+
+  i {
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--c) 16%, #fff);
+    border-left: 4px solid var(--c);
+
+    &.sub {
+      background-image: linear-gradient(135deg, #f0b44c 0 10px, transparent 10px);
+    }
+
+    &.off {
+      background: repeating-linear-gradient(-45deg, #fde6e7 0 6px, #fff 6px 12px);
+      border-left-color: #c9303a;
+    }
+
+    &.exam {
+      outline: 2px solid #0b7f78;
+      outline-offset: -2px;
+    }
+  }
+}
+
+.claim {
+  max-width: 26ch;
+  font-size: var(--t-xl);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+
+@media (max-width: 960px) {
+  .page {
+    grid-template-columns: 1fr;
+  }
+
+  .art {
+    display: none;
+  }
+
+  .panel {
+    align-items: flex-start;
+  }
+}
+
+.local-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}

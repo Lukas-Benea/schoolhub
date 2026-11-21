@@ -7,26 +7,26 @@ Legende: ⬜ offen · 🟨 in Arbeit · ✅ fertig
 
 ---
 
-## Stufe 1 – Fundament, Login, Stundenplan 🟨
+## Stufe 1 – Fundament, Login, Stundenplan ✅
 
 **Ziel:** App startet mit `docker compose up`, man meldet sich an und sieht seinen Tag und seinen Stundenplan.
 
-- [ ] Projektgerüst: `frontend/` (Angular, Standalone, Signals), `backend/` (Quarkus), `docker-compose.yml`, `.env` / `.env.example`
-- [ ] PostgreSQL + Flyway-Migrationen, Hibernate ORM mit Panache
-- [ ] Login mit JWT (SmallRye JWT), Rollen `SCHUELER`, `LEHRER`, `ADMIN`
+- [x] Projektgerüst: `frontend/` (Angular, Standalone, Signals), `backend/` (Quarkus), `docker-compose.yml`, `.env` / `.env.example`
+- [x] PostgreSQL + Flyway-Migrationen, Hibernate ORM mit Panache
+- [x] Login mit JWT (SmallRye JWT), Rollen `SCHUELER`, `LEHRER`, `ADMIN`
   - Login mit Untis-Zugangsdaten (Benutzername/Passwort) **oder** Untis-Secret (OTP, für Schulen mit Microsoft-Login)
   - Lokales Admin-Konto aus `.env`
   - Mock-Modus: Demo-Konten (Schüler, Lehrer, Admin) mit einem Klick
-- [ ] Untis-Anbindung über die JSON-RPC-API: `authenticate`, `getTimetable`, `getSubjects`, `getTeachers`, `getRooms`, `logout`
+- [x] Untis-Anbindung über die JSON-RPC-API: `authenticate`, `getTimetable`, `getSubjects`, `getTeachers`, `getRooms`, `logout`
   - Caching: höchstens alle 15 Minuten pro Benutzer und Woche
   - Untis-Zugangsdaten verschlüsselt (AES-GCM) in der DB
-- [ ] Mock-Modus (`UNTIS_MODE=mock`): HTL-ähnliche Schule, Klassen (z. B. 4BHITM), Lehrkräfte, Schüler, Stundenplan mit Vertretungen, Entfällen, Raumänderungen
-- [ ] „Heute“-Startseite: aktuelle/nächste Stunde mit Countdown, Tagesübersicht, Hinweise auf Vertretungen/Entfall
-- [ ] Stundenplan: Wochen- und Tagesansicht, Farben pro Fach, Notizen zu Stunden, Vertretung/Entfall hervorgehoben
-- [ ] Navigation: Seitenleiste (Desktop), Leiste unten (Handy), Befehlspalette mit `Cmd/Strg + K`
-- [ ] Design-System (eigene CSS-Variablen), Dark Mode (System + manuell), responsive
-- [ ] Backend-Tests (Auth, Untis-Client, Cache, Mock, Timetable-Mapping, Endpunkte)
-- [ ] README mit Setup, Architektur, Screenshot-Platzhaltern
+- [x] Mock-Modus (`UNTIS_MODE=mock`): HTL-ähnliche Schule, Klassen (z. B. 4BHITM), Lehrkräfte, Schüler, Stundenplan mit Vertretungen, Entfällen, Raumänderungen
+- [x] „Heute“-Startseite: aktuelle/nächste Stunde mit Countdown, Tagesübersicht, Hinweise auf Vertretungen/Entfall
+- [x] Stundenplan: Wochen- und Tagesansicht, Farben pro Fach, Notizen zu Stunden, Vertretung/Entfall hervorgehoben
+- [x] Navigation: Seitenleiste (Desktop), Leiste unten (Handy), Befehlspalette mit `Cmd/Strg + K`
+- [x] Design-System (eigene CSS-Variablen), Dark Mode (System + manuell), responsive
+- [x] Backend-Tests (Auth, Untis-Client, Cache, Mock, Timetable-Mapping, Endpunkte)
+- [x] README mit Setup, Architektur, Screenshot-Platzhaltern
 
 ## Stufe 2 – Klassenräume ⬜
 
@@ -92,6 +92,6 @@ Legende: ⬜ offen · 🟨 in Arbeit · ✅ fertig
 | Thema | Risiko | Umgang |
 |---|---|---|
 | Untis-Rechte | Schülerkonten dürfen `getTeachers` / `getRooms` oft nicht aufrufen (Fehler `-8509`). | Fehler abfangen, Lehrkräfte/Räume aus den Elementen des Stundenplans ableiten. |
-| Microsoft-Login | Kein Passwort vorhanden. | Login per Untis-Secret (in der Untis-App unter Profil → Freigaben → „Anzeigen“ erhältlich), daraus OTP. |
+| Microsoft-Login | Kein Passwort vorhanden. | Login per Untis-Secret (in der Untis-App unter Profil → Freigaben → „Anzeigen“ erhältlich), daraus OTP. Mit WireMock getestet, noch nicht gegen echtes Untis. |
 | Abwesenheiten | Nicht Teil der öffentlichen JSON-RPC-API. | Stufe 5 nutzt die interne REST-API von WebUntis; Mock-Modus als Fallback. |
 | Moodle | Schule muss Web Services aktiviert haben. | Mock-Modus, klare Fehlermeldung. |

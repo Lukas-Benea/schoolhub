@@ -1,0 +1,98 @@
+<h1>Einstellungen</h1>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+
+<section class="group">
+  <div class="group-head">
+    <h2>Konto</h2>
+  </div>
+  @if (auth.user(); as u) {
+    <div class="account">
+      <div>
+        <strong>{{ u.displayName }}</strong>
+        <span>
+          {{ u.role === 'ADMIN' ? 'Administrator' : u.role === 'LEHRER' ? 'Lehrkraft' : 'Schüler:in' }}@if (u.klasse) {, Klasse {{ u.klasse }}}
+        </span>
+        <span class="muted">
+          @if (u.untisConnected) {
+            Mit Untis verbunden als {{ u.username }}{{ u.school ? ' (' + u.school + ')' : '' }}
+          } @else {
+            Lokales Konto, nicht mit Untis verbunden
+          }
+        </span>
+      </div>
+      <button type="button" class="btn" (click)="auth.logout()">
+        <sh-icon name="logout" [size]="18" /> Abmelden
+      </button>
+    </div>
+  }
+</section>
+
+<section class="group">
+  <div class="group-head">
+    <h2>Darstellung</h2>
+  </div>
+  <div class="choices" role="radiogroup" aria-label="Design">
+    @for (t of themes; track t.value) {
+      <button type="button" role="radio" [attr.aria-checked]="theme.choice() === t.value" (click)="setTheme(t.value)">
+        <span class="preview" [class]="t.value"><i></i><i></i></span>
+        <span><sh-icon [name]="t.icon" [size]="16" /> {{ t.label }}</span>
+      </button>
+    }
+  </div>
+</section>
+
+@if (settings(); as s) {
+  <section class="group">
+    <div class="group-head">
+      <h2>Stundenplan</h2>
+    </div>
+    <div class="row">
+      <div>
+        <strong>Standardansicht</strong>
+        <span class="muted">Am Handy wird immer die Tagesansicht gezeigt.</span>
+      </div>
+      <div class="segmented" role="group" aria-label="Standardansicht">
+        <button type="button" [attr.aria-pressed]="s.defaultView === 'WEEK'" (click)="setView('WEEK')">Woche</button>
+        <button type="button" [attr.aria-pressed]="s.defaultView === 'DAY'" (click)="setView('DAY')">Tag</button>
+      </div>
+    </div>
+    <label class="row">
+      <div>
+        <strong>Wochenende anzeigen</strong>
+        <span class="muted">Samstag und Sonntag im Stundenplan einblenden.</span>
+      </div>
+      <input type="checkbox" class="switch" [checked]="s.showWeekend" (change)="setWeekend($any($event.target).checked)" />
+    </label>
+  </section>
+}
+
+<section class="group">
+  <div class="group-head">
+    <h2>Fachfarben</h2>
+    <p class="muted">Tippe auf ein Farbfeld, um die nächste Farbe zu wählen, oder wähle eine eigene.</p>
+  </div>
+  @if (noUntis()) {
+    <p class="muted">Fachfarben gibt es für Konten, die mit Untis verbunden sind.</p>
+  } @else {
+    <ul class="subjects">
+      @for (s of subjects(); track s.code) {
+        <li>
+          <button type="button" class="swatch" [style.background]="s.color" (click)="setColor(s, nextColor(s))"
+            [attr.aria-label]="'Nächste Farbe für ' + s.name"></button>
+          <span class="name">
+            <strong>{{ s.code }}</strong>
+            <span>{{ s.name }}</span>
+          </span>
+          <input type="color" [value]="s.color" (change)="setColor(s, $any($event.target).value)"
+            [attr.aria-label]="'Eigene Farbe für ' + s.name" />
+          @if (s.customColor) {
+            <button type="button" class="btn ghost small" (click)="resetColor(s)">Zurücksetzen</button>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

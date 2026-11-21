@@ -40,8 +40,8 @@ public class AuthResource {
     public AuthConfig config() {
         boolean mock = untis.isMock();
         List<DemoPersona> personas = mock ? List.of(
-                new DemoPersona("schueler", "Mia Gruber", "Schülerin · 4BHITM", "SCHUELER"),
-                new DemoPersona("lehrer", "Thomas Huber", "Lehrer · POS, ITP", "LEHRER"),
+                new DemoPersona("schueler", "Mia Gruber", "Schülerin der 4BHITM", "SCHUELER"),
+                new DemoPersona("lehrer", "Thomas Huber", "Lehrer für POS und ITP", "LEHRER"),
                 new DemoPersona("admin", "Administrator", "Systemverwaltung", "ADMIN")) : List.of();
         return new AuthConfig(mock,
                 mock ? MockSchool.SCHOOL_NAME : config.untis().school().orElse(""),

@@ -1,0 +1,156 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Api } from '../../core/api.service';
+import { Lesson, TodayResponse } from '../../core/api.types';
+import { AuthService } from '../../core/auth.service';
+import { addDays, fmt, hm, minutesOf, relativeMinutes, todayIso } from '../../core/dates';
+import { errorMessage } from '../../core/errors';
+import { Icon } from '../../shared/icon';
+import { changeSentence, roomLine, teacherLine } from '../../shared/lesson-format';
+
+const PX_PER_MIN = 1.5;
+
+interface Block {
+  lesson: Lesson;
+  top: number;
+  height: number;
+  isCurrent: boolean;
+  isPast: boolean;
+  progress: number;
+}
+
+@Component({
+  selector: 'sh-today',
+  imports: [Icon, RouterLink],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './today.html',
+  styleUrl: './today.scss',
+})
+export class TodayPage {
+  private readonly api = inject(Api);
+  protected readonly auth = inject(AuthService);
+
+  protected readonly data = signal<TodayResponse | null>(null);
+  protected readonly error = signal<string | null>(null);
+  /** Minuten seit Mitternacht, alle 30 s aktualisiert – treibt die "Jetzt"-Linie. */
+  protected readonly nowMin = signal(this.currentMinutes());
+
+  protected readonly hm = hm;
+  protected readonly teacherLine = teacherLine;
+  protected readonly roomLine = roomLine;
+  protected readonly changeSentence = changeSentence;
+  protected readonly fmt = fmt;
+
+  constructor() {
+    this.load();
+    const timer = setInterval(() => this.nowMin.set(this.currentMinutes()), 30_000);
+    // Alle 5 Minuten neu laden (Backend-Cache sorgt dafür, dass Untis max. alle 15 Min. gefragt wird)
+    const reload = setInterval(() => this.load(), 5 * 60_000);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      clearInterval(reload);
+    });
+  }
+
+  protected readonly greeting = computed(() => {
+    const h = Math.floor(this.nowMin() / 60);
+    const first = this.auth.user()?.displayName.split(' ')[0] ?? '';
+    const g = h < 11 ? 'Guten Morgen' : h < 17 ? 'Hallo' : 'Guten Abend';
+    return first ? `${g}, ${first}` : g;
+  });
+
+  protected readonly dayTitle = computed(() => {
+    const d = this.data();
+    if (!d) return '';
+    if (d.isToday) return 'Heute';
+    if (d.date === addDays(todayIso(), 1)) return 'Morgen';
+    return fmt.weekday(d.date);
+  });
+
+  protected readonly summary = computed(() => {
+    const d = this.data();
+    if (!d || !d.lessons.length) return '';
+    const s = d.summary;
+    const parts: string[] = [];
+    parts.push(s.lessonCount === 1 ? '1 Stunde' : `${s.lessonCount} Stunden`);
+    if (s.firstStart && !d.isToday) parts.push(`Beginn ${hm(s.firstStart)}`);
+    if (s.lastEnd) parts.push(`Schluss um ${hm(s.lastEnd)}`);
+    let text = parts.join(', ') + '.';
+    if (s.changeCount) text += s.changeCount === 1 ? ' Eine Änderung.' : ` ${s.changeCount} Änderungen.`;
+    return text;
+  });
+
+  /** Was als Nächstes kommt – für die große Karte. */
+  protected readonly spotlight = computed(() => {
+    const d = this.data();
+    if (!d) return null;
+    const now = this.nowMin();
+    const active = d.lessons.filter((l) => l.status !== 'CANCELLED');
+    const current = d.isToday ? active.find((l) => minutesOf(l.start) <= now && now < minutesOf(l.end)) : undefined;
+    const next = d.isToday ? active.find((l) => minutesOf(l.start) > now) : active[0];
+    if (current) {
+      const left = minutesOf(current.end) - now;
+      return { label: 'Gerade', lesson: current, when: `noch ${left} Min.`, then: next ?? null };
+    }
+    if (next) {
+      const when = d.isToday ? relativeMinutes(minutesOf(next.start) - now) : `${this.dayTitle()} um ${hm(next.start)}`;
+      return { label: 'Als Nächstes', lesson: next, when, then: null };
+    }
+    return null;
+  });
+
+  protected readonly timeline = computed(() => {
+    const d = this.data();
+    if (!d || !d.lessons.length) return null;
+    const start = Math.min(...d.lessons.map((l) => minutesOf(l.start)));
+    const end = Math.max(...d.lessons.map((l) => minutesOf(l.end)));
+    const from = Math.floor(start / 60) * 60;
+    const to = Math.ceil(end / 60) * 60;
+    const now = this.nowMin();
+    const blocks: Block[] = d.lessons.map((l) => {
+      const s = minutesOf(l.start);
+      const e = minutesOf(l.end);
+      const isCurrent = d.isToday && s <= now && now < e && l.status !== 'CANCELLED';
+      return {
+        lesson: l,
+        top: (s - from) * PX_PER_MIN,
+        height: (e - s) * PX_PER_MIN - 4,
+        isCurrent,
+        isPast: d.isToday && e <= now,
+        progress: isCurrent ? Math.round(((now - s) / (e - s)) * 100) : 0,
+      };
+    });
+    const hours: { label: string; top: number }[] = [];
+    for (let m = from; m <= to; m += 60) {
+      hours.push({ label: `${String(m / 60).padStart(2, '0')}:00`, top: (m - from) * PX_PER_MIN });
+    }
+    const showNow = d.isToday && now >= from && now <= to;
+    return { blocks, hours, height: (to - from) * PX_PER_MIN, nowTop: showNow ? (now - from) * PX_PER_MIN : null };
+  });
+
+  protected readonly nowLabel = computed(() => {
+    const m = this.nowMin();
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  });
+
+  protected readonly fetchedLabel = computed(() => {
+    const f = this.data()?.fetchedAt;
+    if (!f) return '';
+    return new Date(f).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' });
+  });
+
+  protected load(): void {
+    this.api.today().subscribe({
+      next: (d) => {
+        this.data.set(d);
+        this.error.set(null);
+      },
+      error: (e) => this.error.set(errorMessage(e)),
+    });
+  }
+
+  private currentMinutes(): number {
+    const n = new Date();
+    return n.getHours() * 60 + n.getMinutes();
+  }
+}

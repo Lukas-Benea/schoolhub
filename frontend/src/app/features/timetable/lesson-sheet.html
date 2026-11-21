@@ -1,0 +1,97 @@
+<div class="backdrop" (click)="closed.emit()"></div>
+<section #panel class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="lesson().subject.name" tabindex="-1"
+  [style.--c]="lesson().color">
+  <header>
+    <div>
+      <p class="when">{{ fmt.long(lesson().date) }}, {{ hm(lesson().start) }} bis {{ hm(lesson().end) }}</p>
+      <h2>{{ lesson().subject.name }}</h2>
+      <p class="code">{{ lesson().subject.code }}@if (lesson().unit) {, {{ lesson().unit }}. Einheit}</p>
+    </div>
+    <button type="button" class="btn ghost icon" (click)="closed.emit()" aria-label="Schließen">
+      <sh-icon name="close" />
+    </button>
+  </header>
+
+  @if (lesson().status !== 'NORMAL') {
+    <p class="change" [class]="lesson().status">
+      <strong>{{ lesson().statusLabel }}</strong>
+      <span>{{ changeSentence(lesson()) }}</span>
+    </p>
+  }
+
+  <dl class="facts">
+    <div>
+      <dt>Raum</dt>
+      <dd>
+        @for (r of lesson().rooms; track r.code) {
+          <span>
+            {{ r.code }} <small>{{ r.name !== r.code ? r.name : '' }}</small>
+            @if (r.originalCode) { <s>{{ r.originalCode }}</s> }
+          </span>
+        } @empty { – }
+      </dd>
+    </div>
+    <div>
+      <dt>{{ lesson().teachers.length > 1 ? 'Lehrkräfte' : 'Lehrkraft' }}</dt>
+      <dd>
+        @for (t of lesson().teachers; track t.code) {
+          <span>
+            {{ t.name }} <small>{{ t.code }}</small>
+            @if (t.originalCode) { <s>{{ t.originalCode }}</s> }
+          </span>
+        } @empty { – }
+      </dd>
+    </div>
+    <div>
+      <dt>Klasse</dt>
+      <dd>{{ lesson().klassen.join(', ') || '–' }}</dd>
+    </div>
+    @if (lesson().lessonText || lesson().substText || lesson().info) {
+      <div>
+        <dt>Hinweis</dt>
+        <dd class="texts">
+          @if (lesson().lessonText) { <span>{{ lesson().lessonText }}</span> }
+          @if (lesson().substText) { <span>{{ lesson().substText }}</span> }
+          @if (lesson().info) { <span>{{ lesson().info }}</span> }
+        </dd>
+      </div>
+    }
+  </dl>
+
+  <section class="block">
+    <h3><sh-icon name="note" [size]="18" /> Notiz zu dieser Stunde</h3>
+    <div class="field">
+      <label class="visually-hidden" for="note">Notiz</label>
+      <textarea id="note" [(ngModel)]="note" (blur)="saveNote()" maxlength="2000"
+        placeholder="z. B. Taschenrechner mitnehmen, Kapitel 4 lesen"></textarea>
+      <span class="hint">
+        @switch (noteState()) {
+          @case ('saving') { Wird gespeichert … }
+          @case ('saved') { Gespeichert. Nur du siehst diese Notiz. }
+          @default { Wird beim Verlassen des Feldes gespeichert. Nur du siehst diese Notiz. }
+        }
+      </span>
+    </div>
+  </section>
+
+  <section class="block">
+    <h3><sh-icon name="palette" [size]="18" /> Farbe für {{ lesson().subject.code }}</h3>
+    <div class="swatches" role="radiogroup" [attr.aria-label]="'Farbe für ' + lesson().subject.code">
+      @for (c of palette; track c) {
+        <button type="button" role="radio" [attr.aria-checked]="c.toLowerCase() === lesson().color.toLowerCase()"
+          [style.background]="c" [attr.aria-label]="c" (click)="setColor(c)">
+          @if (c.toLowerCase() === lesson().color.toLowerCase()) { <sh-icon name="check" [size]="16" /> }
+        </button>
+      }
+      <label class="custom" title="Eigene Farbe">
+        <input type="color" [value]="lesson().color" (change)="setColor($any($event.target).value)" aria-label="Eigene Farbe wählen" />
+        <span>Eigene</span>
+      </label>
+    </div>
+    <button type="button" class="link" (click)="resetColor()">Standardfarbe verwenden</button>
+  </section>
+
+  @if (error()) {
+    <p class="alert" role="alert">{{ error() }}</p>
+  }
+</section>

@@ -15,7 +15,7 @@
 ```
 
 - **Frontend:** Angular (Standalone Components, Signals, neue Control-Flow-Syntax), eigenes Design-System mit CSS-Variablen, kein UI-Framework. Wird von nginx ausgeliefert, nginx leitet `/api` und `/ws` an das Backend weiter → keine CORS-Probleme.
-- **Backend:** Quarkus (Java 21+), REST mit `quarkus-rest` + Jackson, Hibernate ORM mit Panache, Flyway, SmallRye JWT, Scheduler, WebSockets Next.
+- **Backend:** Quarkus 3.40 (Java 21), REST mit `quarkus-rest` + Jackson, Hibernate ORM mit Panache, Flyway, SmallRye JWT. Ab späteren Stufen: Scheduler, WebSockets Next.
 - **Datenbank:** PostgreSQL 17.
 - **Start:** `docker compose up --build` – alle Werte aus `.env`.
 
@@ -26,6 +26,7 @@ schoolhub/
 ├── docker-compose.yml
 ├── .env.example            # Vorlage, ins Repo
 ├── .env                    # echte Werte, in .gitignore
+├── scripts/setup-env.sh    # erzeugt .env mit Zufalls-Secrets
 ├── README.md · ROADMAP.md · ARCHITECTURE.md
 ├── backend/
 │   ├── pom.xml
@@ -44,7 +45,8 @@ schoolhub/
 │   │   ├── timetable/      # Mapping → Lessons, REST, Fachfarben, Notizen
 │   │   ├── today/          # Aggregation für die Startseite
 │   │   ├── search/         # Daten für die Befehlspalette
-│   │   └── common/         # Fehlerbehandlung, Krypto (AES-GCM), Zeit
+│   │   ├── admin/          # System-Status
+│   │   └── common/         # Konfiguration, Fehlerbehandlung, Krypto (AES-GCM), Zeitquelle
 │   └── src/test/java/…     # JUnit 5, QuarkusTest, RestAssured, WireMock
 └── frontend/
     ├── Dockerfile · nginx.conf
@@ -54,16 +56,18 @@ schoolhub/
         ├── features/
         │   ├── login/
         │   ├── today/
-        │   ├── timetable/  # Woche, Tag, Lesson-Detail, Farbauswahl, Notizen
-        │   └── settings/
-        └── shared/         # UI-Bausteine (Button, Card, Dialog, Badge …)
+        │   ├── timetable/  # Woche, Tag, Stunden-Detail mit Farbe und Notiz
+        │   ├── settings/
+        │   └── admin/
+        └── shared/         # Icons, Formatierung von Stunden
+    (globale Styles und Design-Tokens: src/styles.scss)
 ```
 
 ## Untis-Anbindung
 
 - Endpunkt: `https://{UNTIS_SERVER}/WebUntis/jsonrpc.do?school={UNTIS_SCHOOL}`
 - Ablauf: `authenticate` → Session-Cookie `JSESSIONID` → `getTimetable` / `getSubjects` / `getTeachers` / `getRooms` / `getKlassen` → `logout`.
-- **Login per Secret (OTP):** Aus dem Untis-Secret wird ein TOTP-Code (RFC 6238, 30 s, 6 Stellen) berechnet und über die interne Schnittstelle `jsonrpc_intern.do` (`getUserData2017`) angemeldet; danach gilt dieselbe Session.
+- **Login per Secret (OTP):** Aus dem Untis-Secret wird ein TOTP-Code (RFC 6238, 30 s, 6 Stellen) berechnet und über die interne Schnittstelle `jsonrpc_intern.do` (`getUserData2017`) angemeldet. Danach gilt dieselbe Session. Fehlen in der Antwort Personendaten, liest der Client sie aus `/WebUntis/api/daytimetable/config`. *Hinweis:* Diese Schnittstelle ist nicht offiziell dokumentiert. Der Ablauf ist mit WireMock getestet, gegen einen echten Untis-Server aber noch nicht.
 - **Gateway-Muster:** `UntisGateway` hat zwei Implementierungen – `RealUntisGateway` und `MockUntisGateway`; gewählt über `UNTIS_MODE=real|mock`.
 - **Cache:** `UntisCache` speichert Antworten pro (Benutzer, Methode, Zeitraum) in der Tabelle `untis_cache`. Liegt der letzte Abruf weniger als 15 Minuten (`UNTIS_CACHE_MINUTES`) zurück, wird Untis nicht angefragt. Stammdaten (Fächer, Räume, Lehrer) werden 24 h gecacht. Ein manuelles „Aktualisieren“ respektiert die 15-Minuten-Grenze ebenfalls.
 - **Rollen aus Untis:** `personType 5` → `SCHUELER`, `personType 2` → `LEHRER`. `ADMIN` gibt es nur lokal.
@@ -73,8 +77,8 @@ schoolhub/
 
 | Tabelle | Wichtige Spalten |
 |---|---|
-| **app_user** | id, username (unique), display_name, role, password_hash (nur lokal), untis_person_id, untis_person_type, klasse, auth_source (`LOCAL`/`UNTIS`/`DEMO`), created_at, last_login_at |
-| **untis_credential** | user_id (PK/FK), server, school, login_type (`PASSWORD`/`SECRET`), username, secret_enc, iv, updated_at |
+| **app_user** | id, auth_source (`LOCAL`/`UNTIS`), school, username (unique je Quelle + Schule), display_name, role, password_hash (nur lokal), untis_person_id, untis_person_type, klasse, created_at, last_login_at |
+| **untis_credential** | user_id (PK/FK), server, school, login_type (`PASSWORD`/`SECRET`), username, secret_enc (= base64(IV ‖ Chiffrat)), updated_at |
 | **untis_cache** | id, user_id, cache_key, payload (jsonb), fetched_at |
 | **subject_style** | id, user_id, subject_code, color, short_label |
 | **lesson_note** | id, user_id, lesson_key (Datum + Startzeit + Fach), text, updated_at |
@@ -117,7 +121,8 @@ Alle Endpunkte unter `/api`, JSON, Auth per `Authorization: Bearer <JWT>` (auße
 
 ## Sicherheit
 
-- JWT mit RS256, Schlüsselpaar wird beim ersten Start erzeugt (Volume) oder aus `.env` gelesen; Laufzeit 8 h.
+- JWT mit HS256. Der Schlüssel `JWT_SECRET` (Base64URL, ≥ 32 Byte) steht in `.env`, Laufzeit 8 h. smallrye-jwt bekommt ihn als JWK (`{"kty":"oct","k":…}`).
+- CORS ist in Produktion aus: nginx liefert Frontend und API unter derselben Adresse aus.
 - Passwörter lokaler Konten mit BCrypt.
 - Untis-Zugangsdaten AES-GCM-verschlüsselt, nie im Frontend oder in Logs.
 - Alle Secrets ausschließlich in `.env`.

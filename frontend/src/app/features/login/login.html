@@ -1,0 +1,140 @@
+<div class="page">
+  <section class="panel">
+    <div class="form-wrap">
+      <div class="brand">
+        <span class="mark" aria-hidden="true"></span>
+        SchoolHub
+      </div>
+
+      <h1>Anmelden</h1>
+      <p class="lead">
+        Melde dich mit deinem WebUntis-Konto an.
+        @if (config(); as c) {
+          @if (c.schoolName) { <span class="school">{{ c.schoolName }}</span> }
+        }
+      </p>
+
+      @if (abgelaufen()) {
+        <p class="alert info">Deine Sitzung ist abgelaufen. Bitte melde dich neu an.</p>
+      }
+
+      @if (config()?.mockMode) {
+        <div class="demo">
+          <p class="demo-title">Demo-Modus mit Beispielschule</p>
+          <div class="personas">
+            @for (p of config()!.demoPersonas; track p.key) {
+              <button type="button" class="persona" (click)="demo(p.key)" [disabled]="busy() !== null">
+                <span class="avatar" [class]="p.role">{{ p.label.charAt(0) }}</span>
+                <span class="who">
+                  <strong>{{ p.label }}</strong>
+                  <small>{{ p.description }}</small>
+                </span>
+                @if (busy() === p.key) { <span class="spinner" aria-label="Wird angemeldet"></span> }
+              </button>
+            }
+          </div>
+          <div class="or"><span>oder mit Zugangsdaten</span></div>
+        </div>
+      }
+
+      @if (mode() === 'LOCAL') {
+        <p class="local-title"><sh-icon name="shield" [size]="18" /> Lokales Konto</p>
+      } @else {
+      <div class="tabs" role="tablist" aria-label="Login-Art">
+        <button type="button" role="tab" [attr.aria-selected]="mode() === 'PASSWORD'" (click)="setMode('PASSWORD')">
+          Passwort
+        </button>
+        <button type="button" role="tab" [attr.aria-selected]="mode() === 'SECRET'" (click)="setMode('SECRET')">
+          Untis-Secret
+        </button>
+      </div>
+      }
+
+      <form (ngSubmit)="submit()" novalidate>
+        <div class="field">
+          <label for="username">{{ mode() === 'LOCAL' ? 'Benutzername' : 'Untis-Benutzername' }}</label>
+          <input id="username" name="username" [(ngModel)]="username" autocomplete="username" autocapitalize="none" required />
+        </div>
+
+        @if (mode() === 'SECRET') {
+          <div class="field">
+            <label for="secret">Untis-Secret</label>
+            <input id="secret" name="secret" [(ngModel)]="secret" autocomplete="off" spellcheck="false"
+              placeholder="z. B. ABCD EFGH IJKL MNOP" required />
+            <span class="hint">
+              Für Schulen mit Microsoft-Login. Du findest das Secret in der Untis-App unter
+              Profil, Freigaben, „Anzeigen“. Es wird verschlüsselt gespeichert.
+            </span>
+          </div>
+        } @else {
+          <div class="field">
+            <label for="password">Passwort</label>
+            <input id="password" name="password" type="password" [(ngModel)]="secret" autocomplete="current-password" required />
+          </div>
+        }
+
+        @if (mode() !== 'LOCAL' && !config()?.mockMode) {
+          @if (showSchool()) {
+            <div class="school-fields">
+              <div class="field">
+                <label for="server">Untis-Server</label>
+                <input id="server" name="server" [(ngModel)]="server" placeholder="neilo.webuntis.com" />
+              </div>
+              <div class="field">
+                <label for="school">Schulname in Untis</label>
+                <input id="school" name="school" [(ngModel)]="school" placeholder="htl-beispiel" />
+              </div>
+            </div>
+          } @else {
+            <button type="button" class="link" (click)="showSchool.set(true)">Andere Schule verwenden</button>
+          }
+        }
+
+        @if (error()) {
+          <p class="alert" role="alert">{{ error() }}</p>
+        }
+
+        <button type="submit" class="btn primary submit" [disabled]="busy() !== null">
+          @if (busy() === 'form') { <span class="spinner light"></span> }
+          Anmelden
+        </button>
+
+        @if (config()?.mockMode && mode() !== 'LOCAL') {
+          <button type="button" class="link" (click)="fillDemo()">Demo-Zugangsdaten einsetzen</button>
+        }
+      </form>
+
+      <p class="local">
+        @if (mode() === 'LOCAL') {
+          <button type="button" class="link" (click)="setMode('PASSWORD')">Zurück zum Untis-Login</button>
+        } @else {
+          <button type="button" class="link" (click)="setMode('LOCAL')">
+            <sh-icon name="shield" [size]="16" /> Mit lokalem Admin-Konto anmelden
+          </button>
+        }
+      </p>
+    </div>
+  </section>
+
+  <aside class="art" aria-hidden="true">
+    <div class="sheet">
+      <div class="sheet-head">
+        <span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span>
+      </div>
+      <div class="sheet-grid">
+        <i style="--c:#4F7CFF;grid-area:1/1/3/2"></i>
+        <i style="--c:#30A46C;grid-area:3/1/5/2"></i>
+        <i style="--c:#12A594;grid-area:1/2/3/3"></i>
+        <i class="sub" style="--c:#8E4EC6;grid-area:3/2/5/3"></i>
+        <i style="--c:#D6409F;grid-area:1/3/4/4"></i>
+        <i style="--c:#F76B15;grid-area:4/3/5/4"></i>
+        <i style="--c:#0090FF;grid-area:1/4/3/5"></i>
+        <i class="off" style="--c:#FFB224;grid-area:3/4/5/5"></i>
+        <i style="--c:#F76B15;grid-area:1/5/2/6"></i>
+        <i style="--c:#E5484D;grid-area:2/5/3/6"></i>
+        <i class="exam" style="--c:#12A594;grid-area:3/5/4/6"></i>
+      </div>
+    </div>
+    <p class="claim">Stundenplan, Vertretungen und Prüfungen. Für die ganze Klasse an einem Ort.</p>
+  </aside>
+</div>

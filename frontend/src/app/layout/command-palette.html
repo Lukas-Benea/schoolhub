@@ -1,0 +1,46 @@
+<div class="backdrop" (click)="close()"></div>
+<div class="dialog" role="dialog" aria-modal="true" aria-label="Suche und Befehle">
+  <div class="input-row">
+    <sh-icon name="search" />
+    <input #input type="text" [value]="query()" (input)="onInput(input.value)" (keydown)="onKey($event)"
+      placeholder="Fach, Lehrkraft, Raum oder Befehl" aria-label="Suchen" role="combobox"
+      aria-controls="palette-list" aria-expanded="true" [attr.aria-activedescendant]="'pal-' + active()"
+      autocomplete="off" spellcheck="false" />
+    <kbd>Esc</kbd>
+  </div>
+
+  <div #list class="list" id="palette-list" role="listbox">
+    @for (group of groups(); track group.name) {
+      <div class="group" role="presentation">{{ group.name }}</div>
+      @for (item of group.items; track item.entry.id) {
+        <button type="button" class="item" role="option" [id]="'pal-' + item.index" [attr.data-index]="item.index"
+          [class.active]="item.index === active()" [attr.aria-selected]="item.index === active()"
+          (mouseenter)="active.set(item.index)" (click)="item.entry.run()">
+          @if (item.entry.color) {
+            <span class="swatch" [style.background]="item.entry.color"></span>
+          } @else {
+            <sh-icon [name]="item.entry.icon" [size]="18" />
+          }
+          <span class="text">
+            <strong>{{ item.entry.title }}</strong>
+            @if (item.entry.detail) {
+              <small>{{ item.entry.detail }}</small>
+            }
+          </span>
+          @if (item.index === active()) {
+            <sh-icon class="enter" name="return" [size]="16" />
+          }
+        </button>
+      }
+    } @empty {
+      <p class="empty">
+        @if (loading()) { Suche läuft … } @else { Nichts gefunden für „{{ query() }}“. Versuch ein Fachkürzel wie POS oder einen Raum wie E58. }
+      </p>
+    }
+  </div>
+
+  <footer>
+    <span><kbd>↑</kbd> <kbd>↓</kbd> auswählen</span>
+    <span><kbd>↵</kbd> öffnen</span>
+  </footer>
+</div>

@@ -1,0 +1,69 @@
+<a class="skip" href="#main">Zum Inhalt springen</a>
+
+<aside class="sidebar" aria-label="Hauptnavigation">
+  <a class="brand" routerLink="/heute">
+    <span class="mark" aria-hidden="true"></span>
+    <span>SchoolHub</span>
+  </a>
+
+  <button type="button" class="search" (click)="palette.show()">
+    <sh-icon name="search" [size]="18" />
+    <span>Suchen</span>
+    <kbd>{{ isMac ? '⌘' : 'Strg' }} K</kbd>
+  </button>
+
+  <nav>
+    @for (item of nav(); track item.path) {
+      <a [routerLink]="item.path" routerLinkActive="active" [attr.aria-label]="item.label">
+        <sh-icon [name]="item.icon" />
+        <span>{{ item.label }}</span>
+      </a>
+    }
+  </nav>
+
+  <div class="spacer"></div>
+
+  <a routerLink="/einstellungen" routerLinkActive="active" class="nav-settings">
+    <sh-icon name="settings" />
+    <span>Einstellungen</span>
+  </a>
+
+  @if (auth.user(); as user) {
+    <div class="me">
+      <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+      <span class="who">
+        <strong>{{ user.displayName }}</strong>
+        <small>{{ roleLabel() }}</small>
+      </span>
+      <button type="button" class="btn ghost icon" (click)="theme.toggle()"
+        [attr.aria-label]="theme.isDark() ? 'Helles Design' : 'Dunkles Design'">
+        <sh-icon [name]="theme.isDark() ? 'sun' : 'moon'" [size]="18" />
+      </button>
+    </div>
+  }
+</aside>
+
+<main id="main" class="content">
+  <router-outlet />
+</main>
+
+<nav class="bottombar" aria-label="Hauptnavigation">
+  @for (item of nav(); track item.path) {
+    <a [routerLink]="item.path" routerLinkActive="active">
+      <sh-icon [name]="item.icon" [size]="22" />
+      <span>{{ item.label }}</span>
+    </a>
+  }
+  <button type="button" (click)="palette.show()">
+    <sh-icon name="search" [size]="22" />
+    <span>Suche</span>
+  </button>
+  <a routerLink="/einstellungen" routerLinkActive="active">
+    <sh-icon name="settings" [size]="22" />
+    <span>Mehr</span>
+  </a>
+</nav>
+
+@if (palette.open()) {
+  <sh-command-palette (closed)="palette.hide()" />
+}

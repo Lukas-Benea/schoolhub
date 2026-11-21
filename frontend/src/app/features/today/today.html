@@ -1,0 +1,137 @@
+<header class="head">
+  <p class="greeting">{{ greeting() }}</p>
+  @if (data(); as d) {
+    <h1>
+      {{ dayTitle() }}
+      <span class="date">{{ dayTitle() === fmt.weekday(d.date) ? fmt.dayMonth(d.date) : fmt.long(d.date) }}</span>
+    </h1>
+    @if (d.schoolOverToday) {
+      <p class="sub">Für heute bist du fertig. {{ summary() }}</p>
+    } @else if (summary()) {
+      <p class="sub">{{ summary() }}</p>
+    }
+  } @else {
+    <h1>Heute</h1>
+  }
+</header>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }} <button type="button" class="btn small" (click)="load()">Erneut laden</button></p>
+}
+
+@if (data(); as d) {
+  @if (!d.untisConnected) {
+    <section class="empty">
+      <sh-icon name="timetable" [size]="32" />
+      <h2>Kein Stundenplan für dieses Konto</h2>
+      <p>Das Admin-Konto ist nicht mit Untis verbunden. Melde dich als Schüler:in oder Lehrkraft an, um einen Stundenplan zu sehen.</p>
+      @if (auth.isAdmin()) {
+        <a class="btn" routerLink="/admin">System-Status ansehen</a>
+      }
+    </section>
+  } @else if (!d.lessons.length) {
+    <section class="empty">
+      <sh-icon name="today" [size]="32" />
+      <h2>Keine Stunden in den nächsten Tagen</h2>
+      <p>Vielleicht sind Ferien. Im Stundenplan kannst du andere Wochen ansehen.</p>
+      <a class="btn" routerLink="/stundenplan">Stundenplan öffnen</a>
+    </section>
+  } @else {
+    <div class="layout">
+      <section class="day" aria-label="Tagesablauf">
+        @if (timeline(); as t) {
+          <div class="ribbon" [style.height.px]="t.height">
+            @for (h of t.hours; track h.label) {
+              <div class="hour" [style.top.px]="h.top"><span>{{ h.label }}</span></div>
+            }
+
+            @for (b of t.blocks; track b.lesson.key) {
+              <a class="block" [routerLink]="['/stundenplan']" [queryParams]="{ datum: b.lesson.date, stunde: b.lesson.key }"
+                [class]="b.lesson.status" [class.current]="b.isCurrent" [class.past]="b.isPast"
+                [style.top.px]="b.top" [style.height.px]="b.height" [style.--c]="b.lesson.color"
+                [style.--p]="b.progress + '%'">
+                <span class="time">{{ hm(b.lesson.start) }}</span>
+                <span class="main">
+                  <strong>{{ b.lesson.subject.name }}</strong>
+                  <span class="meta">
+                    <span [class.changed]="b.lesson.status === 'ROOM_CHANGE'">{{ roomLine(b.lesson) }}</span>
+                    <span [class.changed]="b.lesson.status === 'SUBSTITUTION'">{{ teacherLine(b.lesson) }}</span>
+                  </span>
+                </span>
+                <span class="tags">
+                  @if (b.lesson.status !== 'NORMAL') {
+                    <span class="status" [class]="b.lesson.status">{{ b.lesson.statusLabel }}</span>
+                  }
+                  @if (b.lesson.note) {
+                    <sh-icon name="note" [size]="16" class="has-note" />
+                  }
+                </span>
+              </a>
+            }
+
+            @if (t.nowTop !== null) {
+              <div class="now" [style.top.px]="t.nowTop" role="presentation">
+                <span>{{ nowLabel() }}</span>
+              </div>
+            }
+          </div>
+        }
+      </section>
+
+      <aside class="side">
+        @if (spotlight(); as s) {
+          <article class="spotlight" [style.--c]="s.lesson.color">
+            <p class="label">{{ s.label }}, {{ s.when }}</p>
+            <h2>{{ s.lesson.subject.name }}</h2>
+            <dl>
+              <div><dt><sh-icon name="clock" [size]="16" /></dt><dd>{{ hm(s.lesson.start) }} bis {{ hm(s.lesson.end) }}</dd></div>
+              <div><dt><sh-icon name="pin" [size]="16" /></dt><dd>{{ roomLine(s.lesson) }}</dd></div>
+              <div><dt><sh-icon name="teacher" [size]="16" /></dt><dd>{{ teacherLine(s.lesson, true) }}</dd></div>
+            </dl>
+            @if (s.lesson.status !== 'NORMAL') {
+              <p class="change"><span class="status" [class]="s.lesson.status">{{ s.lesson.statusLabel }}</span> {{ changeSentence(s.lesson) }}</p>
+            }
+            @if (s.lesson.note) {
+              <p class="note"><sh-icon name="note" [size]="16" /> {{ s.lesson.note }}</p>
+            }
+            @if (s.then; as then) {
+              <p class="then">Danach {{ then.subject.code }} um {{ hm(then.start) }} in {{ roomLine(then) }}</p>
+            }
+          </article>
+        }
+
+        <section class="changes">
+          <h2>Änderungen</h2>
+          @for (c of d.changes; track c.key) {
+            <a class="change-row" [routerLink]="['/stundenplan']" [queryParams]="{ datum: c.date, stunde: c.key }">
+              <span class="bar" [class]="c.status"></span>
+              <span class="when">
+                {{ c.date === d.date ? dayTitle() : fmt.weekday(c.date) }}
+                <small>{{ hm(c.start) }}</small>
+              </span>
+              <span class="what">
+                <strong>{{ c.subject.code }}</strong>
+                <small>{{ changeSentence(c) }}</small>
+              </span>
+            </a>
+          } @empty {
+            <p class="none">Keine Vertretungen oder Entfälle. Alles nach Plan.</p>
+          }
+        </section>
+
+        <p class="stamp">
+          @if (d.stale) {
+            <sh-icon name="alert" [size]="14" /> Untis ist gerade nicht erreichbar. Stand {{ fetchedLabel() }} Uhr.
+          } @else {
+            Stand {{ fetchedLabel() }} Uhr
+          }
+        </p>
+      </aside>
+    </div>
+  }
+} @else if (!error()) {
+  <div class="layout" aria-busy="true">
+    <div class="skeleton" style="height: 520px"></div>
+    <div class="skeleton" style="height: 260px"></div>
+  </div>
+}

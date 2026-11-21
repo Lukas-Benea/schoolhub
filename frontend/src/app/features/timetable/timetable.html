@@ -1,0 +1,167 @@
+<header class="toolbar">
+  <div class="title">
+    <h1>Stundenplan</h1>
+    <p>
+      <span class="week">KW {{ week() }}</span>
+      {{ title() }}
+    </p>
+  </div>
+
+  <div class="controls">
+    <div class="nav-group" role="group" aria-label="Zeitraum wechseln">
+      <button type="button" class="btn icon" (click)="step(-1)"
+        [attr.aria-label]="effectiveView() === 'DAY' ? 'Vorheriger Tag' : 'Vorherige Woche'">
+        <sh-icon name="left" />
+      </button>
+      <button type="button" class="btn" (click)="goToday()">Heute</button>
+      <button type="button" class="btn icon" (click)="step(1)"
+        [attr.aria-label]="effectiveView() === 'DAY' ? 'Nächster Tag' : 'Nächste Woche'">
+        <sh-icon name="right" />
+      </button>
+    </div>
+
+    @if (!narrow()) {
+      <div class="segmented" role="group" aria-label="Ansicht">
+        <button type="button" [attr.aria-pressed]="view() === 'WEEK'" (click)="setView('WEEK')">Woche</button>
+        <button type="button" [attr.aria-pressed]="view() === 'DAY'" (click)="setView('DAY')">Tag</button>
+      </div>
+    }
+
+    @if (!narrow()) {
+      <button type="button" class="btn ghost" (click)="toggleWeekend()" [attr.aria-pressed]="showWeekend()">
+        {{ showWeekend() ? 'Wochenende ausblenden' : 'Wochenende zeigen' }}
+      </button>
+    }
+
+    <button type="button" class="btn ghost icon" (click)="refresh()" aria-label="Aktualisieren"
+      [class.spin]="loading()">
+      <sh-icon name="refresh" />
+    </button>
+  </div>
+</header>
+
+@if (effectiveView() === 'DAY') {
+  <div class="day-chips" role="tablist" aria-label="Tag wählen">
+    @for (d of days(); track d) {
+      <button type="button" role="tab" [attr.aria-selected]="d === anchor()" [class.today]="d === today"
+        (click)="pickDay(d)">
+        <span>{{ fmt.weekdayShort(d) }}</span>
+        <strong>{{ fmt.dayMonthShort(d).split('.')[0] }}</strong>
+      </button>
+    }
+  </div>
+}
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+
+@if (meta() && data()) {
+  @if (effectiveView() === 'WEEK') {
+    <div class="week-grid" [style.--days]="days().length" [style.--rows]="grid().length" [class.busy]="loading()">
+      <div class="corner"></div>
+      @for (col of columns(); track col.date) {
+        <div class="day-head" [class.today]="col.isToday" [style.grid-column]="$index + 2">
+          <strong>{{ fmt.weekdayShort(col.date) }}</strong>
+          <span>{{ fmt.dayMonthShort(col.date) }}</span>
+        </div>
+      }
+
+      @for (u of grid(); track u.name; let r = $index) {
+        <div class="unit" [style.grid-row]="r + 2">
+          <strong>{{ u.name }}</strong>
+          <span>{{ hm(u.start) }}</span>
+        </div>
+        @for (col of columns(); track col.date; let c = $index) {
+          <div class="cell" [class.today]="col.isToday" [style.grid-row]="r + 2" [style.grid-column]="c + 2"></div>
+        }
+      }
+
+      @for (col of columns(); track col.date; let c = $index) {
+        @for (p of col.placed; track p.id) {
+          <button type="button" class="lesson" [class]="first(p).status"
+            [style.grid-row]="(p.row + 2) + ' / span ' + p.span" [style.grid-column]="c + 2"
+            [style.--c]="first(p).color" (click)="open(first(p))"
+            [attr.aria-label]="first(p).subject.name + ', ' + hm(first(p).start) + ' bis ' + hm(endOf(p)) + (first(p).status !== 'NORMAL' ? ', ' + first(p).statusLabel : '')">
+            <span class="top">
+              <strong>{{ first(p).subject.code }}</strong>
+              @if (hasNote(p)) { <sh-icon name="note" [size]="14" /> }
+            </span>
+            <span class="room" [class.changed]="first(p).status === 'ROOM_CHANGE'">{{ roomLine(first(p)) }}</span>
+            <span class="teacher" [class.changed]="first(p).status === 'SUBSTITUTION'">{{ teacherLine(first(p)) }}</span>
+            @if (first(p).status !== 'NORMAL') {
+              <span class="flag">{{ first(p).statusLabel }}</span>
+            }
+          </button>
+        }
+      }
+    </div>
+  } @else {
+    @if (dayColumn(); as col) {
+      <ol class="day-list" [class.busy]="loading()">
+        @for (u of grid(); track u.name; let r = $index) {
+          @let p = col.placed.find(x => x.row === r);
+          @let covered = col.placed.find(x => x.row < r && x.row + x.span > r);
+          @if (p) {
+            <li class="slot">
+              <span class="slot-time">
+                <strong>{{ hm(u.start) }}</strong>
+                <small>{{ hm(endOf(p)) }}</small>
+              </span>
+              <button type="button" class="day-lesson" [class]="first(p).status" [style.--c]="first(p).color"
+                (click)="open(first(p))">
+                <span class="row1">
+                  <strong>{{ first(p).subject.name }}</strong>
+                  @if (first(p).status !== 'NORMAL') {
+                    <span class="status" [class]="first(p).status">{{ first(p).statusLabel }}</span>
+                  }
+                </span>
+                <span class="row2">
+                  <span [class.changed]="first(p).status === 'ROOM_CHANGE'"><sh-icon name="pin" [size]="14" /> {{ roomLine(first(p)) }}</span>
+                  <span [class.changed]="first(p).status === 'SUBSTITUTION'"><sh-icon name="teacher" [size]="14" /> {{ teacherLine(first(p), true) }}</span>
+                  @if (p.span > 1) { <span>{{ p.span }} Einheiten</span> }
+                </span>
+                @let extra = first(p).lessonText ?? first(p).info ?? first(p).substText;
+                @if (extra && extra !== first(p).statusLabel) {
+                  <span class="row3">{{ extra }}</span>
+                }
+                @if (first(p).note) {
+                  <span class="note"><sh-icon name="note" [size]="14" /> {{ first(p).note }}</span>
+                }
+              </button>
+            </li>
+          } @else if (!covered) {
+            <li class="slot free">
+              <span class="slot-time"><strong>{{ hm(u.start) }}</strong></span>
+              <span class="gap">Frei</span>
+            </li>
+          }
+        }
+      </ol>
+      @if (!col.placed.length) {
+        <p class="no-lessons">An diesem Tag hast du keinen Unterricht.</p>
+      }
+    }
+  }
+
+  <footer class="legend">
+    <span><i class="l-SUBSTITUTION"></i>Vertretung</span>
+    <span><i class="l-ROOM_CHANGE"></i>Raumänderung</span>
+    <span><i class="l-CANCELLED"></i>Entfall</span>
+    <span><i class="l-EXAM"></i>Prüfung</span>
+    <span class="stamp">
+      @if (data()!.stale) { Untis nicht erreichbar, }
+      Stand {{ fetchedLabel() }} Uhr, Quelle {{ data()!.source === 'mock' ? 'Demo-Daten' : 'WebUntis' }}
+    </span>
+  </footer>
+} @else if (!error()) {
+  <div class="skeleton" style="height: 560px" aria-busy="true"></div>
+}
+
+@if (selected(); as l) {
+  <sh-lesson-sheet [lesson]="l" (closed)="closeSheet()" (changed)="onLessonChange($event)" />
+}
+
+@if (toast()) {
+  <div class="toast" role="status">{{ toast() }}</div>
+}

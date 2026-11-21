@@ -1,0 +1,161 @@
+export type Role = 'SCHUELER' | 'LEHRER' | 'ADMIN';
+export type LoginType = 'PASSWORD' | 'SECRET';
+export type LessonStatus = 'NORMAL' | 'SUBSTITUTION' | 'ROOM_CHANGE' | 'CANCELLED' | 'EXAM';
+
+export interface User {
+  id: number;
+  username: string;
+  displayName: string;
+  role: Role;
+  klasse: string | null;
+  school: string;
+  authSource: 'LOCAL' | 'UNTIS';
+  untisConnected: boolean;
+}
+
+export interface LoginResponse {
+  token: string;
+  expiresAt: string;
+  user: User;
+}
+
+export interface DemoPersona {
+  key: string;
+  label: string;
+  description: string;
+  role: Role;
+}
+
+export interface AuthConfig {
+  mockMode: boolean;
+  schoolName: string;
+  server: string;
+  school: string;
+  loginTypes: LoginType[];
+  demoPersonas: DemoPersona[];
+  demoSecret: string | null;
+}
+
+export interface PlacedRef {
+  code: string;
+  name: string;
+  originalCode: string | null;
+}
+
+export interface Lesson {
+  key: string;
+  untisId: number;
+  date: string; // yyyy-MM-dd
+  start: string; // HH:mm[:ss]
+  end: string;
+  unit: string | null;
+  subject: { code: string; name: string };
+  teachers: PlacedRef[];
+  rooms: PlacedRef[];
+  klassen: string[];
+  status: LessonStatus;
+  statusLabel: string;
+  lessonText: string | null;
+  substText: string | null;
+  info: string | null;
+  color: string;
+  note: string | null;
+}
+
+export interface TimetableResponse {
+  from: string;
+  to: string;
+  lessons: Lesson[];
+  fetchedAt: string;
+  nextRefreshAt: string;
+  stale: boolean;
+  source: 'mock' | 'untis';
+}
+
+export interface RefreshResponse {
+  refreshed: boolean;
+  fetchedAt: string;
+  nextRefreshAt: string;
+  message: string;
+}
+
+export interface MetaSubject {
+  code: string;
+  name: string;
+  color: string;
+  customColor: boolean;
+}
+
+export interface MetaElement {
+  code: string;
+  name: string;
+}
+
+export interface MetaUnit {
+  name: string;
+  start: string;
+  end: string;
+}
+
+export interface TimetableMeta {
+  subjects: MetaSubject[];
+  teachers: MetaElement[];
+  rooms: MetaElement[];
+  klassen: MetaElement[];
+  timegrid: MetaUnit[];
+  source: string;
+}
+
+export interface TodayResponse {
+  now: string;
+  date: string;
+  isToday: boolean;
+  schoolOverToday: boolean;
+  current: Lesson | null;
+  next: Lesson | null;
+  lessons: Lesson[];
+  changes: Lesson[];
+  summary: {
+    lessonCount: number;
+    cancelledCount: number;
+    changeCount: number;
+    firstStart: string | null;
+    lastEnd: string | null;
+  };
+  untisConnected: boolean;
+  fetchedAt: string | null;
+  stale: boolean;
+}
+
+export interface SearchHit {
+  type: 'SUBJECT' | 'TEACHER' | 'ROOM';
+  code: string;
+  title: string;
+  subtitle: string;
+  color: string | null;
+  nextDate: string | null;
+  nextTime: string | null;
+  nextLessonKey: string | null;
+}
+
+export interface Settings {
+  theme: 'system' | 'light' | 'dark';
+  defaultView: 'WEEK' | 'DAY';
+  showWeekend: boolean;
+}
+
+export interface AdminStatus {
+  untisMode: string;
+  untisServer: string;
+  untisSchool: string;
+  cacheMinutes: number;
+  users: number;
+  usersByRole: Record<string, number>;
+  cacheEntries: number;
+  lastUntisFetch: string | null;
+}
+
+export interface ApiError {
+  code: string;
+  message: string;
+}
