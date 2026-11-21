@@ -24,10 +24,16 @@ public class SettingsResource {
             @Pattern(regexp = "WEEK|DAY", message = "Ansicht muss WEEK oder DAY sein") String defaultView,
             boolean showWeekend,
             List<Integer> reminderDays,
-            Integer excuseDeadlineDays) {
+            Integer excuseDeadlineDays,
+            PushPrefs push) {
         static SettingsDto of(UserSettings s) {
-            return new SettingsDto(s.theme, s.defaultView, s.showWeekend, Reminders.parse(s.reminderDays), s.excuseDeadlineDays);
+            return new SettingsDto(s.theme, s.defaultView, s.showWeekend, Reminders.parse(s.reminderDays), s.excuseDeadlineDays,
+                    new PushPrefs(s.pushExams, s.pushExcuses, s.pushMoodle, s.pushTimetable, s.pushChat, s.pushHour));
         }
+    }
+
+    /** Welche Push-Nachrichten jemand bekommen möchte und wann die tägliche Erinnerung kommt (6–21 Uhr). */
+    public record PushPrefs(boolean exams, boolean excuses, boolean moodle, boolean timetable, boolean chat, int hour) {
     }
 
     @Inject
@@ -57,6 +63,16 @@ public class SettingsResource {
                 throw ApiException.badRequest("DEADLINE", "Die Frist muss zwischen 1 und 30 Tagen liegen.");
             }
             s.excuseDeadlineDays = dto.excuseDeadlineDays();
+        }
+        if (dto.push() != null) {
+            PushPrefs p = dto.push();
+            if (p.hour() < 6 || p.hour() > 21) throw ApiException.badRequest("PUSH_HOUR", "Die Uhrzeit muss zwischen 6 und 21 Uhr liegen.");
+            s.pushExams = p.exams();
+            s.pushExcuses = p.excuses();
+            s.pushMoodle = p.moodle();
+            s.pushTimetable = p.timetable();
+            s.pushChat = p.chat();
+            s.pushHour = p.hour();
         }
         s.updatedAt = Instant.now();
         s.persist();

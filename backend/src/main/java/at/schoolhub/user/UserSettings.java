@@ -32,6 +32,21 @@ public class UserSettings extends PanacheEntityBase {
     @Column(name = "excuse_deadline_days", nullable = false)
     public int excuseDeadlineDays = 7;
 
+    // ── Push-Benachrichtigungen ───────────────────────────────
+    @Column(name = "push_exams", nullable = false)
+    public boolean pushExams = true;
+    @Column(name = "push_excuses", nullable = false)
+    public boolean pushExcuses = true;
+    @Column(name = "push_moodle", nullable = false)
+    public boolean pushMoodle = true;
+    @Column(name = "push_timetable", nullable = false)
+    public boolean pushTimetable = true;
+    @Column(name = "push_chat", nullable = false)
+    public boolean pushChat = true;
+    /** Uhrzeit (volle Stunde) für die tägliche Erinnerung. */
+    @Column(name = "push_hour", nullable = false)
+    public int pushHour = 17;
+
     @Column(name = "updated_at")
     public Instant updatedAt = Instant.now();
 

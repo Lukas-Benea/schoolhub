@@ -55,6 +55,8 @@ public class ChatResource {
     FileStorage storage;
     @Inject
     CurrentUser currentUser;
+    @Inject
+    ChatPush chatPush;
 
     /** Einmal-Ticket für den WebSocket (30 s gültig). */
     @POST
@@ -148,7 +150,9 @@ public class ChatResource {
         chats.markRead(c, me, m.id); // eigene Nachricht gilt als gelesen
 
         MessageDto dto = chats.toDto(m, saved, c);
-        hub.sendAfterCommit(chats.recipients(c), new ChatDtos.MessageEvent(dto));
+        List<Long> recipients = chats.recipients(c);
+        hub.sendAfterCommit(recipients, new ChatDtos.MessageEvent(dto));
+        chatPush.afterCommit(c, me, dto, recipients);
         return Response.status(Response.Status.CREATED).entity(dto).build();
     }
 

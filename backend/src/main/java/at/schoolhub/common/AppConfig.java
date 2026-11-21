@@ -23,6 +23,23 @@ public interface AppConfig {
 
     Moodle moodle();
 
+    Push push();
+
+    interface Push {
+        /** Öffentlicher VAPID-Schlüssel (Base64URL, 65 Byte). */
+        Optional<String> vapidPublicKey();
+
+        /** Privater VAPID-Schlüssel (Base64URL, 32 Byte). */
+        Optional<String> vapidPrivateKey();
+
+        /** Kontakt für Push-Dienste (mailto: oder https:). */
+        @WithDefault("mailto:admin@schoolhub.local")
+        String subject();
+
+        /** Erlaubte Push-Dienste (Schutz davor, dass der Server beliebige Adressen aufruft). */
+        java.util.List<String> allowedHosts();
+    }
+
     interface Moodle {
         /** {@code mock} oder {@code real}. */
         @WithDefault("mock")
