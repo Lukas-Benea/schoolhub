@@ -1,0 +1,97 @@
+# SchoolHub – Roadmap
+
+SchoolHub vereint Stundenplan (WebUntis), Kommunikation (wie Teams) und Lernplattform (Moodle) in einer App für Schüler:innen und Lehrkräfte.
+Jede Stufe endet mit einem lauffähigen, vorführbaren Stand (Mock-Modus inklusive) und eigenen Tests.
+
+Legende: ⬜ offen · 🟨 in Arbeit · ✅ fertig
+
+---
+
+## Stufe 1 – Fundament, Login, Stundenplan 🟨
+
+**Ziel:** App startet mit `docker compose up`, man meldet sich an und sieht seinen Tag und seinen Stundenplan.
+
+- [ ] Projektgerüst: `frontend/` (Angular, Standalone, Signals), `backend/` (Quarkus), `docker-compose.yml`, `.env` / `.env.example`
+- [ ] PostgreSQL + Flyway-Migrationen, Hibernate ORM mit Panache
+- [ ] Login mit JWT (SmallRye JWT), Rollen `SCHUELER`, `LEHRER`, `ADMIN`
+  - Login mit Untis-Zugangsdaten (Benutzername/Passwort) **oder** Untis-Secret (OTP, für Schulen mit Microsoft-Login)
+  - Lokales Admin-Konto aus `.env`
+  - Mock-Modus: Demo-Konten (Schüler, Lehrer, Admin) mit einem Klick
+- [ ] Untis-Anbindung über die JSON-RPC-API: `authenticate`, `getTimetable`, `getSubjects`, `getTeachers`, `getRooms`, `logout`
+  - Caching: höchstens alle 15 Minuten pro Benutzer und Woche
+  - Untis-Zugangsdaten verschlüsselt (AES-GCM) in der DB
+- [ ] Mock-Modus (`UNTIS_MODE=mock`): HTL-ähnliche Schule, Klassen (z. B. 4BHITM), Lehrkräfte, Schüler, Stundenplan mit Vertretungen, Entfällen, Raumänderungen
+- [ ] „Heute“-Startseite: aktuelle/nächste Stunde mit Countdown, Tagesübersicht, Hinweise auf Vertretungen/Entfall
+- [ ] Stundenplan: Wochen- und Tagesansicht, Farben pro Fach, Notizen zu Stunden, Vertretung/Entfall hervorgehoben
+- [ ] Navigation: Seitenleiste (Desktop), Leiste unten (Handy), Befehlspalette mit `Cmd/Strg + K`
+- [ ] Design-System (eigene CSS-Variablen), Dark Mode (System + manuell), responsive
+- [ ] Backend-Tests (Auth, Untis-Client, Cache, Mock, Timetable-Mapping, Endpunkte)
+- [ ] README mit Setup, Architektur, Screenshot-Platzhaltern
+
+## Stufe 2 – Klassenräume ⬜
+
+- [ ] Klassenräume automatisch aus Untis-Klassen (Schüler + Lehrkräfte der Klasse, Klassenvorstand)
+- [ ] Ankündigungen (Lehrkräfte posten, alle lesen, angepinnt, Kommentare optional)
+- [ ] Dateiablage pro Klassenraum (Upload, Ordner, Vorschau für PDF/Bilder), Speicherung im Docker-Volume
+- [ ] Rollen innerhalb des Klassenraums (Lehrkraft, Klassensprecher:in, Schüler:in)
+
+## Stufe 3 – Chats (WebSockets) ⬜
+
+- [ ] Klassen-Gruppenchat, Einzelchats (Schüler↔Lehrer, Schüler↔Schüler, Lehrer↔Lehrer)
+- [ ] Echtzeit über Quarkus WebSockets Next, JWT-Auth beim Verbindungsaufbau
+- [ ] Gelesen-Status, Tipp-Indikator, ungelesen-Zähler in der Navigation
+- [ ] Dateianhänge (Bilder inline), Nachrichten-Suche
+
+## Stufe 4 – Prüfungskalender & Termine ⬜
+
+- [ ] Kalender pro Klasse: Schularbeiten, Tests, Abgaben (anlegen: Lehrkräfte + Klassensprecher:innen)
+- [ ] Private Termine
+- [ ] Erinnerungen frei einstellbar (z. B. 7 / 3 / 1 Tage vorher)
+- [ ] Monats-, Wochen- und Listenansicht; Prüfungen im Stundenplan markiert
+
+## Stufe 5 – Abwesenheiten & Entschuldigungen ⬜
+
+- [ ] Abwesenheiten aus Untis (inkl. Mock-Daten)
+- [ ] Entschuldigungsfrist einstellbar (Standard 7 Tage ab Gesundmeldung)
+- [ ] Hinweis „Noch 5 Tage: Entschuldigung abgeben“ auf „Heute“; verschwindet, sobald entschuldigt
+
+## Stufe 6 – Moodle-Anbindung ⬜
+
+- [ ] Verbindung über Moodle Web Services (Token)
+- [ ] Deadlines (Aufgaben) anzeigen, im Kalender und auf „Heute“
+- [ ] Dateien direkt abgeben – mit Bestätigungsdialog vor der endgültigen Abgabe
+- [ ] Mock-Modus für Moodle
+
+## Stufe 7 – Benachrichtigungen & PWA ⬜
+
+- [ ] PWA: Manifest, Service Worker, installierbar, Offline-Ansicht des Stundenplans
+- [ ] Web-Push (VAPID-Schlüssel in `.env`)
+- [ ] Quarkus Scheduler prüft täglich Fristen (Prüfungen, Entschuldigungen, Moodle) und schickt Push
+- [ ] Benachrichtigungs-Einstellungen pro Kategorie
+
+## Stufe 8 – Extras ⬜
+
+- [ ] Notenrechner („Was brauche ich bei der SA für eine 2?“)
+- [ ] Fehlstunden-Ampel (Grenzwerte einstellbar)
+- [ ] Hausübungs-Tracker
+- [ ] Freie Räume finden (aus Untis-Raumbelegung)
+- [ ] Umfragen im Chat
+- [ ] iCal-Export (Stundenplan + Prüfungen, persönlicher Abo-Link)
+
+## Stufe 9 – Feinschliff & Veröffentlichung ⬜
+
+- [ ] E2E-Tests (Playwright), Barrierefreiheit (WCAG AA), Performance
+- [ ] Screenshots / Demo-GIF für README
+- [ ] GitHub-Repository + CI (erst nach Rückfrage)
+- [ ] Optional: Deployment-Anleitung
+
+---
+
+## Offene Risiken
+
+| Thema | Risiko | Umgang |
+|---|---|---|
+| Untis-Rechte | Schülerkonten dürfen `getTeachers` / `getRooms` oft nicht aufrufen (Fehler `-8509`). | Fehler abfangen, Lehrkräfte/Räume aus den Elementen des Stundenplans ableiten. |
+| Microsoft-Login | Kein Passwort vorhanden. | Login per Untis-Secret (in der Untis-App unter Profil → Freigaben → „Anzeigen“ erhältlich), daraus OTP. |
+| Abwesenheiten | Nicht Teil der öffentlichen JSON-RPC-API. | Stufe 5 nutzt die interne REST-API von WebUntis; Mock-Modus als Fallback. |
+| Moodle | Schule muss Web Services aktiviert haben. | Mock-Modus, klare Fehlermeldung. |
