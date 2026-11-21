@@ -3,6 +3,10 @@ package at.schoolhub.untis.mock;
 import at.schoolhub.calendar.CalendarEvent;
 import at.schoolhub.calendar.EventKind;
 import at.schoolhub.chat.Chat;
+import at.schoolhub.grades.GradeCategory;
+import at.schoolhub.grades.GradeColumn;
+import at.schoolhub.grades.GradeEntry;
+import at.schoolhub.grades.Gradebook;
 import at.schoolhub.chat.ChatMessage;
 import at.schoolhub.chat.ChatParticipant;
 import at.schoolhub.chat.ChatRead;
@@ -85,6 +89,7 @@ public class MockSeeder {
         seedContent(school);
         seedChats(school);
         seedEvents(school);
+        seedGrades(school);
         LOG.info("Demo-Schule bereit (Klassenräume, Mitglieder, Beispielinhalte).");
     }
 
@@ -239,6 +244,92 @@ public class MockSeeder {
         e.endTime = end;
         e.persist();
         return e;
+    }
+
+    // ── Beispiel-Notenbücher ──────────────────────────────────
+
+    private void seedGrades(String school) {
+        if (Gradebook.count() > 0) return;
+        Classroom c4b = Classroom.find(school, "4BHITM").orElseThrow();
+        // IDs statt m.user: frisch angelegte Mitgliedschaften haben die Verknüpfung in dieser Transaktion noch nicht geladen
+        List<Long> ids = ClassroomMember.<ClassroomMember>list("id.classroomId", c4b.id).stream()
+                .filter(m -> m.role != ClassRole.TEACHER).map(m -> m.id.userId).toList();
+        List<AppUser> students = AppUser.list("id in ?1", ids);
+        AppUser huber = byName(school, MockSchool.teacherUsername("HUB"));
+        AppUser wagner = byName(school, MockSchool.teacherUsername("WAG"));
+        LocalDate today = LocalDate.now(VIENNA);
+
+        Gradebook pos = book(c4b, huber, "POS", "POS 4BHITM", true);
+        Map<String, GradeCategory> pc = categories(pos);
+        GradeColumn test = column(pos, pc.get("Tests und Abgaben"), "Test 1: Objektorientierung", "TEST", "POINTS", 40, today.minusDays(30), true);
+        GradeColumn ue = column(pos, pc.get("Tests und Abgaben"), "Übung 05: Collections", "ABGABE", "GRADE", 0, today.minusDays(18), true);
+        GradeColumn mit = column(pos, pc.get("Mitarbeit"), "Mitarbeit Oktober", "MITARBEIT", "GRADE", 0, today.minusDays(25), true);
+        GradeColumn proj = column(pos, pc.get("Tests und Abgaben"), "Projekt Zwischenstand", "ABGABE", "GRADE", 0, today.minusDays(4), false);
+
+        Gradebook am = book(c4b, wagner, "AM", "Angewandte Mathematik 4BHITM", false);
+        Map<String, GradeCategory> ac = categories(am);
+        GradeColumn sa = column(am, ac.get("Schularbeiten"), "1. Schularbeit", "SCHULARBEIT", "GRADE", 0, today.minusDays(35), true);
+        GradeColumn amMit = column(am, ac.get("Mitarbeit"), "Mitarbeit 1. Quartal", "MITARBEIT", "GRADE", 0, today.minusDays(10), true);
+
+        int[] dist = {1, 2, 2, 3, 3, 3, 4, 2, 1, 4, 5, 3};
+        for (AppUser s : students) {
+            boolean mia = s.username.equals("schueler");
+            int h = Math.abs(s.displayName.hashCode());
+            entry(test, s, null, mia ? 31.0 : 14 + (h % 27));
+            entry(ue, s, (double) (mia ? 1 : dist[h % dist.length]), null);
+            entry(mit, s, (double) (mia ? 2 : dist[(h / 7) % dist.length]), null);
+            entry(proj, s, (double) (mia ? 2 : dist[(h / 3) % dist.length]), null);
+            entry(sa, s, (double) (mia ? 3 : dist[(h / 11) % dist.length]), null);
+            entry(amMit, s, (double) (mia ? 2 : dist[(h / 5) % dist.length]), null);
+        }
+    }
+
+    private Gradebook book(Classroom c, AppUser teacher, String subject, String title, boolean showAverage) {
+        Gradebook g = new Gradebook();
+        g.classroomId = c.id;
+        g.ownerId = teacher.id;
+        g.subjectCode = subject;
+        g.title = title;
+        g.showAverage = showAverage;
+        g.persist();
+        int pos = 0;
+        for (var d : List.of(Map.entry("Schularbeiten", 50), Map.entry("Tests und Abgaben", 30), Map.entry("Mitarbeit", 20))) {
+            GradeCategory cat = new GradeCategory();
+            cat.gradebookId = g.id;
+            cat.name = d.getKey();
+            cat.weight = d.getValue();
+            cat.position = pos++;
+            cat.persist();
+        }
+        return g;
+    }
+
+    private Map<String, GradeCategory> categories(Gradebook g) {
+        List<GradeCategory> list = GradeCategory.list("gradebookId", g.id);
+        return list.stream().collect(java.util.stream.Collectors.toMap(c -> c.name, c -> c));
+    }
+
+    private GradeColumn column(Gradebook g, GradeCategory cat, String name, String kind, String scale, int max, LocalDate date, boolean visible) {
+        GradeColumn c = new GradeColumn();
+        c.gradebookId = g.id;
+        c.categoryId = cat.id;
+        c.name = name;
+        c.kind = kind;
+        c.scale = scale;
+        c.maxPoints = max > 0 ? java.math.BigDecimal.valueOf(max) : null;
+        c.date = date;
+        c.visibleToStudents = visible;
+        c.position = (int) GradeColumn.count("gradebookId", g.id);
+        c.persist();
+        return c;
+    }
+
+    private void entry(GradeColumn col, AppUser s, Double grade, Double points) {
+        GradeEntry e = new GradeEntry();
+        e.id = new GradeEntry.Key(col.id, s.id);
+        e.grade = grade == null ? null : java.math.BigDecimal.valueOf(grade);
+        e.points = points == null ? null : java.math.BigDecimal.valueOf(points);
+        e.persist();
     }
 
     // ── Beispiel-Chats ────────────────────────────────────────
