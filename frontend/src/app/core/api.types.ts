@@ -680,3 +680,146 @@ export interface Poll {
   myVotes: number[];
   canClose: boolean;
 }
+
+// ── Kurse ───────────────────────────────────────────────────
+
+export type CourseItemKind = 'FILE' | 'ASSIGNMENT' | 'TEXT' | 'LINK';
+export type CourseAssignmentState = 'OPEN' | 'SUBMITTED' | 'LATE' | 'OVERDUE';
+
+export interface CourseYearTab {
+  year: number;
+  label: string;
+  schoolYear: string;
+  current: boolean;
+}
+
+export interface CourseSummary {
+  id: number;
+  name: string;
+  description: string | null;
+  subjectCode: string | null;
+  color: string | null;
+  schoolYear: number;
+  schoolYearLabel: string;
+  teacher: string;
+  classroom: string | null;
+  openAssignments: number;
+  role: 'TEACHER' | 'STUDENT' | 'ADMIN';
+}
+
+export interface CourseList {
+  currentYear: number;
+  year: number;
+  tabs: CourseYearTab[];
+  courses: CourseSummary[];
+  canCreate: boolean;
+}
+
+export interface CourseFileInfo {
+  id: number;
+  name: string;
+  contentType: string;
+  size: number;
+}
+
+export interface CourseItem {
+  id: number;
+  sectionId: number;
+  kind: CourseItemKind;
+  title: string;
+  description: string | null;
+  url: string | null;
+  position: number;
+  visible: boolean;
+  visibleFrom: string | null;
+  released: boolean;
+  dueAt: string | null;
+  allowedTypes: string[];
+  maxMb: number | null;
+  file: CourseFileInfo | null;
+  state: CourseAssignmentState | null;
+  mySubmission: { submittedAt: string; status: 'SUBMITTED' | 'LATE'; files: CourseFileInfo[] } | null;
+  submissionCount: number | null;
+  createdAt: string;
+}
+
+export interface CourseSection {
+  id: number;
+  title: string;
+  position: number;
+  visible: boolean;
+  items: CourseItem[];
+}
+
+export interface CourseDetail {
+  id: number;
+  name: string;
+  description: string | null;
+  subjectCode: string | null;
+  color: string | null;
+  schoolYear: number;
+  schoolYearLabel: string;
+  teacher: string;
+  classroom: string | null;
+  classroomId: number | null;
+  canEdit: boolean;
+  students: number;
+  maxUploadMb: number;
+  sections: CourseSection[];
+}
+
+export interface CourseInput {
+  name: string;
+  description: string | null;
+  subjectCode: string | null;
+  color: string | null;
+  classroomId: number | null;
+  schoolYear?: number | null;
+}
+
+export interface CourseItemInput {
+  kind?: CourseItemKind;
+  title?: string;
+  description?: string | null;
+  url?: string | null;
+  visible?: boolean;
+  visibleFrom?: string | null;
+  dueAt?: string | null;
+  allowedTypes?: string | null;
+  maxMb?: number | null;
+}
+
+export interface CourseSubmissionOverview {
+  itemId: number;
+  title: string;
+  dueAt: string | null;
+  submitted: number;
+  total: number;
+  rows: { studentId: number; studentName: string; submittedAt: string | null; status: CourseAssignmentState; files: CourseFileInfo[] }[];
+}
+
+export interface CourseUpcoming {
+  courseId: number;
+  courseName: string;
+  subjectCode: string | null;
+  color: string | null;
+  itemId: number;
+  title: string;
+  dueAt: string;
+  state: CourseAssignmentState;
+}
+
+export interface CourseRecentFile {
+  courseId: number;
+  courseName: string;
+  subjectCode: string | null;
+  color: string | null;
+  itemId: number;
+  title: string;
+  fileName: string;
+  contentType: string;
+  size: number;
+  createdAt: string;
+}
+
+export type TimetableElementType = 'klasse' | 'lehrer' | 'raum';

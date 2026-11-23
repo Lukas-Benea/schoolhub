@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, effect, inj
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { Lesson } from '../../core/api.types';
+import { CourseUpcoming, Lesson } from '../../core/api.types';
 import { fmt, hm } from '../../core/dates';
 import { errorMessage } from '../../core/errors';
 import { Icon } from '../../shared/icon';
 import { changeSentence } from '../../shared/lesson-format';
+import { dueLabel } from '../../shared/due';
 
 export const SUBJECT_PALETTE = [
   '#4F7CFF', '#0090FF', '#12A594', '#30A46C', '#46A758', '#FFB224',
@@ -25,6 +26,10 @@ export class LessonSheet {
   private readonly api = inject(Api);
 
   readonly lesson = input.required<Lesson>();
+  /** Fremder Plan (Klasse, Lehrkraft, Raum): keine eigenen Notizen. */
+  readonly foreign = input(false);
+  /** Fällige Kurs-Aufgaben in diesem Fach. */
+  readonly due = input<CourseUpcoming[]>([]);
   readonly closed = output<void>();
   readonly changed = output<{ key?: string; subject?: string; color?: string; note?: string | null }>();
 
@@ -32,6 +37,7 @@ export class LessonSheet {
   protected readonly hm = hm;
   protected readonly fmt = fmt;
   protected readonly changeSentence = changeSentence;
+  protected readonly dueLabel = dueLabel;
 
   protected note = '';
   protected readonly noteState = signal<'idle' | 'saving' | 'saved'>('idle');

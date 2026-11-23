@@ -124,6 +124,12 @@ schoolhub/
 | **homework** | id, user_id, title, subject_code, due_date, notes, done_at |
 | **chat_poll** | message_id (PK), question, multiple, anonymous, closed; **chat_poll_option** (id, message_id, text, position); **chat_poll_vote** (option_id, user_id) |
 | user_settings.**ical_token** | geheimer Token für den Kalender-Abo-Link |
+| **course** | id, school, school_year (Startjahr, 2026 = 2026/27), name, description, subject_code, color, owner_id, classroom_id |
+| **course_member** | (course_id, user_id), role (`TEACHER`/`STUDENT`) – beim Anlegen aus der Klasse übernommen, bleibt über das Schuljahr hinaus |
+| **course_section** | id, course_id, title, position, visible |
+| **course_item** | id, course_id, section_id, kind (`FILE`/`ASSIGNMENT`/`TEXT`/`LINK`), title, description, url, position, visible (false = Entwurf), visible_from, due_at, allowed_types, max_mb, file_* (bei Dateien) |
+| **course_submission** | id, item_id, student_id, submitted_at, status (`SUBMITTED`/`LATE`) – eine je Aufgabe und Person |
+| **course_submission_file** | id, submission_id, original_name, content_type, size_bytes, storage_key |
 
 ## API-Übersicht
 
@@ -248,6 +254,27 @@ Fremde Klassenräume antworten mit **404** (nicht 403), damit ihre IDs nicht err
 | GET/POST/DELETE | `/api/ical` | Abo-Link anzeigen / neu erzeugen / löschen |
 | GET | `/api/ical/feed/{token}.ics` | Kalender-Feed (ohne Login, nur mit Token) |
 
+### Stufe 8b
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/api/courses?year=&q=` | Kurse eines Schuljahrs mit Reitern und offenen Aufgaben |
+| GET | `/api/courses/options` | Klassen, in denen ich unterrichte |
+| POST | `/api/courses` | Kurs anlegen (Lehrkraft), Teilnehmende aus der Klasse |
+| GET/PUT/DELETE | `/api/courses/{id}` | Kursseite (je nach Rolle gefiltert) / ändern / löschen |
+| POST | `/api/courses/{id}/enroll` | neue Schüler:innen der Klasse übernehmen |
+| POST, PUT/DELETE | `/api/courses/{id}/sections`, `…/sections/{sid}` | Abschnitte |
+| PUT | `/api/courses/{id}/sections/order`, `…/items/order` | Reihenfolge (Inhalte auch in andere Abschnitte) |
+| POST | `/api/courses/{id}/sections/{sid}/items` | Aufgabe, Text oder Link |
+| POST | `/api/courses/{id}/sections/{sid}/files` | Datei hochladen (multipart) |
+| PUT/DELETE | `/api/courses/{id}/items/{iid}` | Inhalt ändern / löschen |
+| GET | `/api/courses/{id}/items/{iid}/file` | Datei eines Inhalts |
+| POST/DELETE | `/api/courses/{id}/items/{iid}/submission` | eigene Abgabe (multipart `files`) / zurückziehen |
+| GET | `/api/courses/{id}/items/{iid}/submissions` | Abgabenliste (Lehrkraft) |
+| GET | `/api/course-files/{fid}` | Datei einer Abgabe (Lehrkraft oder eigene) |
+| GET | `/api/courses/upcoming`, `/api/courses/recent-files` | für „Heute“ |
+| GET | `/api/timetable/element?type=klasse\|lehrer\|raum&name=&from=&to=` | fremder Stundenplan (15 min Cache je Woche und Element) |
+
 ## Klassenräume (Stufe 2)
 
 - **Mitgliedschaft:** `ClassroomSync` läuft nach jedem Untis-Login. Schüler:innen landen im Raum ihrer Untis-Klasse; wechselt die Klasse, wechselt der Raum. Lehrkräfte kommen in alle Klassen, die sie laut Stundenplan in den nächsten vier Wochen unterrichten. Untis gibt Schülerkonten keine Klassenlisten, daher erscheinen Mitglieder im echten Modus erst nach ihrem ersten Login. Im Demo-Modus legt `MockSeeder` vollständige Klassenlisten an.
@@ -324,6 +351,14 @@ Scheduler (jede volle Stunde) ──► ReminderJob ──► Kalender, Abwesenh
 - **Freie Räume:** Real: Untis-Stundenplan je Raum (Typ 4), gecacht; Mock: aus allen Klassenplänen. Fehlt das Recht in Untis, kommt `403 NO_RIGHT`.
 - **Umfragen:** eine Chatnachricht mit angehängter Umfrage. Änderungen gehen per WebSocket als `poll`-Ereignis an alle; die eigenen Stimmen kommen nur in der eigenen Antwort mit.
 - **iCal:** RFC 5545, Zeiten in UTC, Text maskiert, Zeilen nach 75 Byte gefaltet. Der Token ist 24 Byte zufällig (SecureRandom); neu erzeugen macht den alten Link ungültig.
+
+## Kurse (Stufe 8b)
+
+- **Rechte** prüft `CourseService` in jeder Methode: Lehrkraft des Kurses (oder Admin) sieht und bearbeitet alles; Schüler:innen sehen nur freigegebene Inhalte (`visible` und `visible_from` erreicht) in sichtbaren Abschnitten und nur die eigene Abgabe. Fremde Kurse und versteckte Inhalte liefern 404, Bearbeiten durch Schüler:innen 403. Löschen darf nur, wer den Kurs angelegt hat.
+- **Schuljahr:** beginnt im September (`SchoolYear`). Reiter für Schüler:innen aus dem Jahrgang im Klassennamen (4BHITM → „1. Jahr“ bis „4. Jahr“), für Lehrkräfte die Schuljahre mit Kursen.
+- **Abgaben:** bis 10 Dateien, Typ und Größe werden vor dem Speichern geprüft; eine neue Abgabe ersetzt die alte. Nach der Frist: Status `LATE`, Zurückziehen nicht mehr möglich.
+- **Dateien** liegen hinter dem Interface `BlobStore` (heute `FileStorage` auf der Platte). Gelöschte Inhalte entfernen ihre Dateien erst nach erfolgreichem Commit.
+- **Stundenplan anderer:** `UntisGateway.elementTimetable` (Real: `getTimetable` mit Elementtyp 1/2/4, Mock: aus allen Klassenplänen). Darf das Konto einen Plan nicht sehen, kommt `403 NO_RIGHT`.
 
 ## Sicherheit
 

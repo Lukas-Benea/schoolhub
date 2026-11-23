@@ -20,6 +20,7 @@ import { Icon } from '../../shared/icon';
           @if (classrooms.unread()) { <em>{{ classrooms.unread() }} neu</em> }
           <sh-icon name="right" [size]="18" /></a>
       }
+      <a routerLink="/kurse"><sh-icon name="courses" /> <span>Kurse</span><sh-icon name="right" [size]="18" /></a>
       @if (!auth.isAdmin()) {
         <a routerLink="/abgaben"><sh-icon name="upload" /> <span>Abgaben</span>
           @if (moodle.urgent()) { <em class="warn">{{ moodle.urgent() }} bald fällig</em> }

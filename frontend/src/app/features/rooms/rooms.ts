@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../../core/api.service';
 import { FreeRooms } from '../../core/api.types';
@@ -9,13 +10,18 @@ import { Icon } from '../../shared/icon';
 /** Freie Räume: welcher Raum ist in welcher Stunde frei (aus Untis). */
 @Component({
   selector: 'sh-rooms',
-  imports: [FormsModule, Icon],
+  imports: [FormsModule, Icon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './rooms.html',
   styleUrl: './rooms.scss',
 })
 export class RoomsPage {
   private readonly api = inject(Api);
+  private readonly router = inject(Router);
+
+  /** Deep Link: /raeume?datum=2026-11-24&stunde=3 */
+  readonly datum = input<string>();
+  readonly stunde = input<string>();
 
   protected readonly date = signal(this.initialDate());
   protected readonly data = signal<FreeRooms | null>(null);
@@ -40,7 +46,21 @@ export class RoomsPage {
   });
 
   constructor() {
-    this.load();
+    effect(() => {
+      const d = this.datum();
+      const u = this.stunde();
+      untracked(() => {
+        if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) this.date.set(d);
+        this.unit.set(u ?? null);
+        this.load();
+      });
+    });
+  }
+
+  /** Auswahl in die URL schreiben, damit man den Link teilen kann. */
+  protected pickUnit(u: string | null): void {
+    this.unit.set(u);
+    void this.router.navigate([], { queryParams: { stunde: u }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   private initialDate(): string {
@@ -56,7 +76,7 @@ export class RoomsPage {
         this.loading.set(false);
         this.data.set(d);
         this.error.set(null);
-        if (this.unit() === null && this.date() === todayIso()) this.unit.set(this.currentUnit(d));
+        if (this.unit() === null && !this.stunde() && this.date() === todayIso()) this.unit.set(this.currentUnit(d));
       },
       error: (e) => {
         this.loading.set(false);
@@ -79,13 +99,13 @@ export class RoomsPage {
     if (wd === 6) d = addDays(d, days > 0 ? 2 : -1);
     if (wd === 0) d = addDays(d, days > 0 ? 1 : -2);
     this.date.set(d);
-    this.load();
+    void this.router.navigate([], { queryParams: { datum: d }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected setDate(d: string): void {
     if (!d) return;
     this.date.set(d);
-    this.load();
+    void this.router.navigate([], { queryParams: { datum: d }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected isFree(r: FreeRooms['rooms'][number], unit: string): boolean {

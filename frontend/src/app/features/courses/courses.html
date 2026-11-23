@@ -1,0 +1,123 @@
+<header class="page-head">
+  <div>
+    <h1>Kurse</h1>
+    <p>Unterlagen, Aufgaben und Abgaben, nach Abschnitten geordnet.</p>
+  </div>
+  @if (data()?.canCreate) {
+    <button type="button" class="btn primary" (click)="openCreate()"><sh-icon name="plus" [size]="16" /> Neuer Kurs</button>
+  }
+</header>
+
+<div class="filters">
+  <nav class="years" aria-label="Schuljahr">
+    @if (data(); as d) {
+      @for (t of d.tabs; track t.year) {
+        <a [routerLink]="[]" [queryParams]="{ jahr: t.current ? null : t.year }" queryParamsHandling="merge"
+          [class.active]="t.year === d.year" [attr.aria-current]="t.year === d.year ? 'page' : null"
+          [title]="'Schuljahr ' + t.schoolYear">
+          {{ t.label }}
+          @if (t.label !== t.schoolYear) { <small>{{ t.schoolYear }}</small> }
+        </a>
+      }
+    } @else {
+      <span class="years-placeholder" aria-hidden="true"></span>
+    }
+  </nav>
+  <label class="search">
+    <sh-icon name="search" [size]="16" />
+    <span class="visually-hidden">Kurs suchen</span>
+    <input type="search" [ngModel]="query()" (ngModelChange)="onSearch($event)" placeholder="Kurs suchen" />
+  </label>
+</div>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+
+@if (data(); as d) {
+  <p class="context" [class.loading]="loading()">
+    @if (activeTab(); as t) {
+      Schuljahr {{ t.schoolYear }}@if (!t.current) {, abgeschlossen}.
+    }
+    {{ d.courses.length }} {{ d.courses.length === 1 ? 'Kurs' : 'Kurse' }}@if (query()) { für „{{ query() }}“}.
+  </p>
+
+  <ul class="grid" [class.loading]="loading()">
+    @for (c of d.courses; track c.id) {
+      <li>
+        <a class="tile" [routerLink]="['/kurse', c.id]" [title]="c.name">
+          <span class="tile-head">
+            <sh-line [code]="c.subjectCode ?? c.name.slice(0, 3).toUpperCase()" [color]="c.color" size="lg" />
+            @if (c.openAssignments) {
+              <span class="open" [class.teacher]="c.role !== 'STUDENT'">
+                <strong class="num">{{ c.openAssignments }}</strong>
+                {{ c.role === 'STUDENT' ? (c.openAssignments === 1 ? 'Aufgabe offen' : 'Aufgaben offen') : 'laufende Fristen' }}
+              </span>
+            }
+          </span>
+          <strong class="name">{{ c.name }}</strong>
+          <span class="meta">
+            <span class="ellipsis" [title]="c.teacher">{{ c.teacher }}</span>
+            @if (c.classroom) { <span>{{ c.classroom }}</span> }
+          </span>
+          @if (c.role === 'TEACHER') { <span class="role">Deine Leitung</span> }
+        </a>
+      </li>
+    } @empty {
+      <li class="empty">
+        @if (query()) {
+          <p>Kein Kurs passt zu „{{ query() }}“.</p>
+          <a class="btn" [routerLink]="[]" [queryParams]="{ suche: null }" queryParamsHandling="merge">Suche zurücksetzen</a>
+        } @else if (d.canCreate) {
+          <p>In diesem Schuljahr gibt es noch keine Kurse.</p>
+          <button type="button" class="btn primary" (click)="openCreate()">Ersten Kurs anlegen</button>
+        } @else {
+          <p>In diesem Schuljahr bist du in keinem Kurs. Kurse legen deine Lehrkräfte an.</p>
+        }
+      </li>
+    }
+  </ul>
+} @else if (!error()) {
+  <ul class="grid" aria-busy="true">
+    @for (i of [1, 2, 3]; track i) { <li><div class="skeleton" style="height: 168px"></div></li> }
+  </ul>
+}
+
+@if (createOpen()) {
+  <div class="backdrop" (click)="createOpen.set(false)"></div>
+  <form class="dialog" role="dialog" aria-modal="true" aria-labelledby="new-course-title" (ngSubmit)="create()">
+    <h2 id="new-course-title">Neuer Kurs</h2>
+    @if (options(); as o) {
+      <div class="field">
+        <label for="c-name">Kursname</label>
+        <input id="c-name" name="name" [(ngModel)]="form.name" required maxlength="120" placeholder="z. B. Programmieren 4BHITM" />
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="c-subject">Fach (Kürzel)</label>
+          <input id="c-subject" name="subject" [(ngModel)]="form.subjectCode" maxlength="40" placeholder="z. B. POS" />
+          <span class="hint">Verbindet den Kurs mit Stundenplan und Fachfarbe.</span>
+        </div>
+        <div class="field">
+          <label for="c-class">Klasse</label>
+          <select id="c-class" name="classroom" [(ngModel)]="form.classroomId">
+            <option [ngValue]="null">Ohne Klasse</option>
+            @for (c of o.classrooms; track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+          </select>
+          <span class="hint">Alle Schüler:innen der Klasse werden Teilnehmende.</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="c-desc">Beschreibung (optional)</label>
+        <textarea id="c-desc" name="desc" [(ngModel)]="form.description" maxlength="2000" rows="3"></textarea>
+      </div>
+      <p class="muted">Der Kurs gehört zum Schuljahr {{ o.currentYear }}/{{ (o.currentYear + 1) % 100 }} und startet mit dem Abschnitt „Allgemeines“.</p>
+    } @else {
+      <div class="skeleton" style="height: 180px"></div>
+    }
+    <footer>
+      <button type="button" class="btn" (click)="createOpen.set(false)">Abbrechen</button>
+      <button type="submit" class="btn primary" [disabled]="!form.name.trim() || busy()">Kurs anlegen</button>
+    </footer>
+  </form>
+}

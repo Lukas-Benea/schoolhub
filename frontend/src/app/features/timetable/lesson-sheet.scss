@@ -45,7 +45,7 @@ header {
   h2 {
     margin: 0.25rem 0 0.125rem;
     font-size: var(--t-2xl);
-    letter-spacing: -0.03em;
+    letter-spacing: 0;
   }
 
   .code {
@@ -222,4 +222,26 @@ header {
 
 @keyframes rise {
   from { transform: translateY(24px); opacity: 0; }
+}
+
+.due-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  a {
+    display: grid;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--line);
+    color: var(--ink);
+    text-decoration: none;
+
+    small {
+      color: var(--ink-3);
+    }
+
+    &:hover strong {
+      text-decoration: underline;
+    }
+  }
 }

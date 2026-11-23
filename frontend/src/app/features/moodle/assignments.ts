@@ -11,10 +11,11 @@ import { MoodleStore } from '../../core/moodle-store.service';
 import { ConfirmService } from '../../shared/confirm.service';
 import { Icon } from '../../shared/icon';
 import { AssignmentSheet } from './assignment-sheet';
+import { SubjectLine } from '../../shared/subjects';
 
 @Component({
   selector: 'sh-assignments',
-  imports: [FormsModule, NgTemplateOutlet, Icon, AssignmentSheet],
+  imports: [FormsModule, NgTemplateOutlet, Icon, AssignmentSheet, SubjectLine],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './assignments.html',
   styleUrl: './assignments.scss',
@@ -45,6 +46,30 @@ export class AssignmentsPage {
   protected readonly done = computed(() =>
     (this.store.assignments() ?? []).filter((a) => ['SUBMITTED', 'GRADED', 'CLOSED'].includes(a.state)).reverse(),
   );
+
+  /** Offene Abgaben nach Dringlichkeit, wie Abfahrten nach Zeit. */
+  protected readonly groups = computed(() => {
+    const defs = [
+      { key: 'late', label: 'Überfällig', test: (a: MoodleAssignment) => a.state === 'OVERDUE' },
+      { key: 'week', label: 'Diese Woche', test: (a: MoodleAssignment) => a.daysLeft !== null && a.daysLeft <= 7 },
+      { key: 'later', label: 'Später', test: (a: MoodleAssignment) => a.daysLeft !== null },
+      { key: 'none', label: 'Ohne Frist', test: () => true },
+    ];
+    const out = defs.map((d) => ({ ...d, items: [] as MoodleAssignment[] }));
+    for (const a of this.todo()) out.find((g) => g.test(a))!.items.push(a);
+    return out.filter((g) => g.items.length);
+  });
+
+  protected readonly summary = computed(() => {
+    const t = this.todo();
+    const late = t.filter((a) => a.state === 'OVERDUE').length;
+    const week = t.filter((a) => a.state !== 'OVERDUE' && a.daysLeft !== null && a.daysLeft <= 7).length;
+    if (!t.length) return 'Alles abgegeben.';
+    const parts = [`${t.length} offen`];
+    if (late) parts.push(`${late} überfällig`);
+    if (week) parts.push(`${week} diese Woche fällig`);
+    return parts.join(', ') + '.';
+  });
 
   protected readonly fmt = fmt;
   protected readonly rel = relativeTime;
@@ -122,10 +147,10 @@ export class AssignmentsPage {
   protected countdown(a: MoodleAssignment): string {
     const n = a.daysLeft;
     if (n === null) return '';
-    if (a.state === 'OVERDUE') return n === -1 ? 'seit gestern überfällig' : `seit ${-n} Tagen überfällig`;
-    if (n === 0) return 'heute fällig';
-    if (n === 1) return 'morgen fällig';
-    return `in ${n} Tagen fällig`;
+    if (a.state === 'OVERDUE') return n === -1 ? 'seit gestern' : `seit ${-n} Tagen`;
+    if (n === 0) return 'heute';
+    if (n === 1) return 'morgen';
+    return `in ${n} Tagen`;
   }
 
   protected stateLabel(a: MoodleAssignment): string {

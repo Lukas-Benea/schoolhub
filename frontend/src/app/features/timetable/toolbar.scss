@@ -1,0 +1,327 @@
+/* Toolbar und Dialog "Stundenplan wechseln" – eigene Datei, damit timetable.scss klein bleibt */
+
+/* Welcher Plan? Deutlich und an fester Stelle */
+.plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.plan-label {
+  display: grid;
+  min-width: 0;
+  max-width: 280px;
+  margin-right: 0.5rem;
+  line-height: 1.2;
+  text-align: right;
+
+  small {
+    color: var(--ink-3);
+    font-size: var(--t-xs);
+  }
+
+  strong {
+    font-family: var(--font-display);
+    font-size: var(--t-lg);
+    font-weight: 600;
+  }
+
+  &.foreign strong {
+    padding: 0 0.35rem;
+    border-radius: var(--r-sm);
+    background: var(--signal);
+    color: var(--signal-ink);
+  }
+}
+
+/* Toolbar bleibt beim Scrollen stehen */
+.controls {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 calc(-1 * clamp(1rem, 3.5vw, 3rem)) 1rem;
+  padding: 0.625rem clamp(1rem, 3.5vw, 3rem);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(8px);
+
+  .spacer {
+    flex: 1;
+  }
+}
+
+.nav-group {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  .date {
+    height: 40px;
+    margin-left: 0.25rem;
+    padding: 0 0.5rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--ink);
+  }
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  overflow: hidden;
+
+  button {
+    height: 38px;
+    padding: 0 0.875rem;
+    border: 0;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-weight: 600;
+    font-size: var(--t-sm);
+    cursor: pointer;
+
+    & + button {
+      border-left: 1px solid var(--line-strong);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--ink);
+      color: var(--accent-ink);
+    }
+  }
+}
+
+/* ── Stundenplan wechseln ── */
+.switch-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(15, 17, 24, 0.5);
+}
+
+.switcher {
+  position: fixed;
+  z-index: 51;
+  top: 8vh;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+  gap: 0.875rem;
+  width: min(560px, calc(100vw - 2rem));
+  max-height: 84dvh;
+  padding: 1.25rem;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+
+  > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    h2 {
+      font-size: var(--t-2xl);
+    }
+  }
+
+  .seg {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    overflow: hidden;
+
+    button {
+      min-height: 40px;
+      border: 0;
+      background: var(--surface);
+      color: var(--ink-2);
+      font-weight: 600;
+      cursor: pointer;
+
+      & + button {
+        border-left: 1px solid var(--line-strong);
+      }
+
+      &[aria-selected='true'] {
+        background: var(--ink);
+        color: var(--accent-ink);
+      }
+    }
+  }
+
+  .search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    color: var(--ink-3);
+
+    input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border: 0;
+      outline: 0;
+      box-shadow: none;
+      background: none;
+      color: var(--ink);
+      font-size: var(--t-md);
+    }
+
+    &:focus-within {
+      border-color: var(--ink);
+      box-shadow: 0 0 0 3px var(--signal-soft);
+    }
+  }
+
+  .recent small {
+    color: var(--ink-3);
+    font-size: var(--t-xs);
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin-top: 0.375rem;
+  }
+
+  .chip {
+    height: 32px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: var(--t-sm);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--ink);
+    }
+  }
+
+  .results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    border-top: 1px solid var(--line);
+
+    button {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      min-height: 44px;
+      padding: 0 0.5rem;
+      border: 0;
+      border-bottom: 1px solid var(--line);
+      background: none;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+
+      strong {
+        flex: none;
+        min-width: 4.5rem;
+        font-family: var(--font-display);
+        font-size: var(--t-lg);
+        font-weight: 600;
+      }
+
+      span:not(.box) {
+        color: var(--ink-2);
+      }
+
+      &:hover,
+      &.picked {
+        background: var(--surface-2);
+      }
+    }
+
+    .box {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 18px;
+      height: 18px;
+      border: 2px solid var(--line-strong);
+      border-radius: var(--r-sm);
+      color: var(--accent-ink);
+    }
+
+    .picked .box {
+      border-color: var(--ink);
+      background: var(--ink);
+    }
+
+    .none {
+      padding: 1rem 0.5rem;
+      color: var(--ink-3);
+    }
+  }
+
+  > footer {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+
+    .spacer {
+      flex: 1;
+    }
+  }
+}
+
+@media (max-width: 760px) {
+  .switcher {
+    top: auto;
+    bottom: 0;
+    width: 100vw;
+    max-height: 88dvh;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 760px) {
+  .plan {
+    width: 100%;
+  }
+
+  .plan-label {
+    flex: 1 1 100%;
+    max-width: none;
+    margin-right: 0;
+    text-align: left;
+
+    strong {
+      justify-self: start;
+      max-width: 100%;
+    }
+  }
+
+  .controls {
+    margin-left: -1rem;
+    margin-right: -1rem;
+    padding: 0.5rem 1rem;
+  }
+
+  .nav-group .date {
+    width: 9.5rem;
+  }
+}

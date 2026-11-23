@@ -1,88 +1,106 @@
-@use '@fontsource-variable/schibsted-grotesk';
+@use '@fontsource/barlow/400' as font-r400;
+@use '@fontsource/barlow/500' as font-r500;
+@use '@fontsource/barlow/600' as font-r600;
+@use '@fontsource/barlow/700' as font-r700;
+@use '@fontsource/barlow-condensed/500' as font-c500;
+@use '@fontsource/barlow-condensed/600' as font-c600;
+@use '@fontsource/barlow-condensed/700' as font-c700;
 
 /* ─────────────────────────────────────────────────────────────
-   SchoolHub Design-Tokens
-   Idee: Heftpapier und Füllfeder. Kühles Papierweiß, Tinte in
-   Königsblau, Signalfarben wie Korrekturstifte.
+   SchoolHub Design-Tokens: „Stundenplan als Leitsystem“
+   Wie ein gutes Verkehrs-Leitsystem: neutrale Fläche, Schrift
+   nach Straßenschild-Vorbild (Barlow), Zeiten wie auf einer
+   Abfahrtstafel, Fächer als farbige Linien-Kennzeichen.
+   Gelb ist das Signal für „jetzt“ und „wichtig“ – sonst nichts.
    ───────────────────────────────────────────────────────────── */
 
 :root {
   color-scheme: light;
 
-  --paper: #f5f6f8;
+  --paper: #f2f3f5;
   --surface: #ffffff;
-  --surface-2: #eef0f4;
-  --ink: #171a24;
-  --ink-2: #4a5063;
-  --ink-3: #7b8194;
-  --line: #e1e4ea;
-  --line-strong: #cdd2dc;
-  --grid-line: rgba(47, 69, 224, 0.07);
+  --surface-2: #eef0f2;
+  --ink: #15171b;
+  --ink-2: #4b505a;
+  --ink-3: #7a7f89;
+  --line: #e3e5e9;
+  --line-strong: #c9ccd3;
+  --grid-line: rgba(21, 23, 27, 0.05);
 
-  --accent: #2f45e0;
+  /* Bedienelemente sind schwarz-weiß; Gelb ist reserviert. */
+  --accent: #15171b;
   --accent-ink: #ffffff;
-  --accent-soft: #e7eaff;
+  --accent-soft: #fff3bf;
+  --signal: #ffcc00;
+  --signal-ink: #15171b;
+  --signal-soft: #fff3bf;
 
-  --sub: #b86e00;      /* Vertretung – Bernstein */
-  --sub-soft: #fff1d6;
-  --cancel: #c9303a;   /* Entfall – Rotstift */
-  --cancel-soft: #fde6e7;
-  --room: #7a3fd1;     /* Raumänderung – Violett */
-  --room-soft: #f0e7fd;
-  --exam: #0b7f78;     /* Prüfung – Petrol */
-  --exam-soft: #dcf4f1;
-  --ok: #1f8a4c;
+  --sub: #2456c4;      /* Vertretung */
+  --sub-soft: #e5ecfb;
+  --cancel: #c4302b;   /* Entfall, Fehler */
+  --cancel-soft: #fbe6e5;
+  --room: #7a3fc2;     /* Raumänderung */
+  --room-soft: #f1e9fb;
+  --exam: #c4500c;     /* Prüfung */
+  --exam-soft: #fcebdf;
+  --ok: #1d7d45;
+  --ok-soft: #e2f3e8;
 
-  --shadow-1: 0 1px 2px rgba(23, 26, 36, 0.06);
-  --shadow-pop: 0 18px 48px -12px rgba(23, 26, 36, 0.28), 0 2px 6px rgba(23, 26, 36, 0.08);
+  --shadow-1: 0 1px 0 rgba(21, 23, 27, 0.04);
+  --shadow-pop: 0 24px 60px -18px rgba(21, 23, 27, 0.35), 0 0 0 1px rgba(21, 23, 27, 0.06);
 
-  --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 16px;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 10px;
 
-  --font: 'Schibsted Grotesk Variable', 'Segoe UI', system-ui, sans-serif;
+  --font: 'Barlow', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Barlow Condensed', 'Barlow', 'Arial Narrow', sans-serif;
 
-  /* Typo-Skala (Verhältnis ~1.25) */
-  --t-xs: 0.75rem;
-  --t-sm: 0.875rem;
-  --t-md: 1rem;
-  --t-lg: 1.25rem;
-  --t-xl: 1.563rem;
-  --t-2xl: 1.953rem;
-  --t-3xl: 2.441rem;
+  /* Typo-Skala (Verhältnis 1.25), Überschriften schmal und groß */
+  --t-xs: 0.8125rem;
+  --t-sm: 0.9375rem;
+  --t-md: 1.0625rem;
+  --t-lg: 1.3125rem;
+  --t-xl: 1.625rem;
+  --t-2xl: 2.25rem;
+  --t-3xl: 3rem;
 
-  --sidebar-w: 248px;
+  --sidebar-w: 236px;
   --bottombar-h: 64px;
 }
 
 @mixin dark-tokens {
   color-scheme: dark;
-  --paper: #0f1118;
-  --surface: #171a24;
-  --surface-2: #20242f;
-  --ink: #e9ebf2;
-  --ink-2: #b2b7c6;
-  --ink-3: #828899;
-  --line: #262a36;
-  --line-strong: #353a48;
-  --grid-line: rgba(140, 155, 255, 0.06);
+  --paper: #111316;
+  --surface: #191c20;
+  --surface-2: #22252a;
+  --ink: #eceef1;
+  --ink-2: #b3b8c1;
+  --ink-3: #838993;
+  --line: #2a2e34;
+  --line-strong: #3a3f47;
+  --grid-line: rgba(255, 255, 255, 0.04);
 
-  --accent: #8796ff;
-  --accent-ink: #0f1118;
-  --accent-soft: #232a55;
+  --accent: #eceef1;
+  --accent-ink: #111316;
+  --accent-soft: #3b3413;
+  --signal: #ffcc00;
+  --signal-ink: #15171b;
+  --signal-soft: #3b3413;
 
-  --sub: #f0b44c;
-  --sub-soft: #3a2c12;
-  --cancel: #ff7a82;
-  --cancel-soft: #3d1b1f;
-  --room: #be9bff;
-  --room-soft: #2e2145;
-  --exam: #4fd1c5;
-  --exam-soft: #12322f;
-  --ok: #5fd08e;
+  --sub: #82a8ff;
+  --sub-soft: #1c2740;
+  --cancel: #ff7d75;
+  --cancel-soft: #3a1c1b;
+  --room: #c39dff;
+  --room-soft: #2c2140;
+  --exam: #ff9c5b;
+  --exam-soft: #3a2416;
+  --ok: #5fd18f;
+  --ok-soft: #173224;
 
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-pop: 0 18px 48px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--line);
+  --shadow-1: none;
+  --shadow-pop: 0 24px 60px -18px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--line-strong);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -113,15 +131,29 @@ body {
   color: var(--ink);
   font-family: var(--font);
   font-size: var(--t-md);
-  line-height: 1.5;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3, h4 {
   margin: 0;
-  line-height: 1.15;
+  line-height: 1.1;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: 0;
+}
+
+/* Seitentitel und Abschnittstitel in der schmalen Schnitt – wie Beschilderung */
+h1, h2 {
+  font-family: var(--font-display);
+}
+
+h1 {
+  font-weight: 700;
+}
+
+h2 {
+  font-weight: 600;
 }
 
 p {
@@ -129,7 +161,9 @@ p {
 }
 
 a {
-  color: var(--accent);
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
 }
 
 button,
@@ -141,13 +175,15 @@ select {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
-  border-radius: 4px;
+  box-shadow: 0 0 0 5px var(--signal);
+  border-radius: 3px;
 }
 
 ::selection {
-  background: var(--accent-soft);
+  background: var(--signal);
+  color: var(--signal-ink);
 }
 
 .visually-hidden {
@@ -174,6 +210,7 @@ select {
   color: var(--ink);
   font-weight: 600;
   font-size: var(--t-sm);
+  line-height: 1;
   cursor: pointer;
   transition: background 120ms, border-color 120ms;
   text-decoration: none;
@@ -194,7 +231,7 @@ select {
     color: var(--accent-ink);
 
     &:hover {
-      filter: brightness(1.08);
+      background: color-mix(in srgb, var(--accent) 84%, var(--paper));
     }
   }
 
@@ -241,8 +278,8 @@ select {
 
     &:focus {
       outline: none;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px var(--accent-soft);
+      border-color: var(--ink);
+      box-shadow: 0 0 0 3px var(--signal-soft);
     }
   }
 
@@ -265,8 +302,8 @@ select {
   color: var(--cancel);
 
   &.info {
-    background: var(--accent-soft);
-    color: var(--accent);
+    background: var(--signal-soft);
+    color: var(--ink);
   }
 }
 
@@ -281,15 +318,138 @@ kbd {
   color: var(--ink-3);
 }
 
+/* Fach als Linien-Kennzeichen (wie U4, S45): überall gleich */
+.line-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 2.5em;
+  height: 1.75em;
+  padding: 0 0.35em;
+  border-radius: var(--r-sm);
+  background: var(--c, var(--ink));
+  color: var(--c-ink, #fff);
+  font-family: var(--font-display);
+  font-size: var(--t-sm);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+
+  &.lg {
+    min-width: 3.4rem;
+    height: 2.4rem;
+    font-size: var(--t-lg);
+  }
+
+  &.neutral {
+    background: var(--surface-2);
+    color: var(--ink-2);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+}
+
+/* Zahlen wie auf der Abfahrtstafel */
+.num {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Seitenkopf: einheitlich für alle Seiten */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.75rem;
+
+  h1 {
+    font-size: var(--t-3xl);
+    line-height: 1;
+  }
+
+  p {
+    max-width: 62ch;
+    margin-top: 0.4rem;
+    color: var(--ink-2);
+  }
+}
+
+/* Schalter (an/aus) – überall gleich */
+.switch {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--line-strong);
+  cursor: pointer;
+  transition: background 150ms;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 150ms;
+  }
+
+  &:checked {
+    background: var(--ink);
+
+    &::after {
+      transform: translateX(18px);
+    }
+  }
+}
+
+/* Kurze Rückmeldung unten in der Mitte */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  z-index: 70;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 2rem);
+  padding: 0.75rem 1.125rem;
+  border-radius: var(--r-md);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  box-shadow: var(--shadow-pop);
+}
+
+@media (max-width: 860px) {
+  .toast {
+    bottom: calc(var(--bottombar-h) + 1rem + env(safe-area-inset-bottom));
+  }
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
 /* Status-Markierungen, überall gleich verwendet */
 .status {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
+  padding: 0.125rem 0.45rem;
+  border-radius: var(--r-sm);
   font-size: var(--t-xs);
-  font-weight: 700;
+  font-weight: 600;
 
   &.SUBSTITUTION { background: var(--sub-soft); color: var(--sub); }
   &.CANCELLED { background: var(--cancel-soft); color: var(--cancel); }

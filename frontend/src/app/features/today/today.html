@@ -2,7 +2,7 @@
   <p class="greeting">{{ greeting() }}</p>
   @if (data(); as d) {
     <h1>
-      {{ dayTitle() }}
+      <span class="day">{{ dayTitle() }}</span>
       <span class="date">{{ dayTitle() === fmt.weekday(d.date) ? fmt.dayMonth(d.date) : fmt.long(d.date) }}</span>
     </h1>
     @if (d.schoolOverToday) {
@@ -11,7 +11,7 @@
       <p class="sub">{{ summary() }}</p>
     }
   } @else {
-    <h1>Heute</h1>
+    <h1><span class="day">Heute</span></h1>
   }
 </header>
 
@@ -50,7 +50,8 @@
                 [class]="b.lesson.status" [class.current]="b.isCurrent" [class.past]="b.isPast"
                 [style.top.px]="b.top" [style.height.px]="b.height" [style.--c]="b.lesson.color"
                 [style.--p]="b.progress + '%'">
-                <span class="time">{{ hm(b.lesson.start) }}</span>
+                <span class="time num">{{ hm(b.lesson.start) }}</span>
+                <sh-line [code]="b.lesson.subject.code" [color]="b.lesson.color" />
                 <span class="main">
                   <strong>{{ b.lesson.subject.name }}</strong>
                   <span class="meta">
@@ -80,75 +81,86 @@
 
       <aside class="side">
         @if (spotlight(); as s) {
-          <article class="spotlight" [style.--c]="s.lesson.color">
-            <p class="label">{{ s.label }}, {{ s.when }}</p>
-            <h2>{{ s.lesson.subject.name }}</h2>
+          <article class="board" aria-label="{{ s.label }}">
+            <header>
+              <span>{{ s.label }}</span>
+              <strong class="countdown num">{{ s.when }}</strong>
+            </header>
+            <div class="board-main">
+              <span class="board-time num">{{ hm(s.lesson.start) }}</span>
+              <sh-line [code]="s.lesson.subject.code" [color]="s.lesson.color" size="lg" />
+              <h2>{{ s.lesson.subject.name }}</h2>
+            </div>
             <dl>
-              <div><dt><sh-icon name="clock" [size]="16" /></dt><dd>{{ hm(s.lesson.start) }} bis {{ hm(s.lesson.end) }}</dd></div>
-              <div><dt><sh-icon name="pin" [size]="16" /></dt><dd>{{ roomLine(s.lesson) }}</dd></div>
-              <div><dt><sh-icon name="teacher" [size]="16" /></dt><dd>{{ teacherLine(s.lesson, true) }}</dd></div>
+              <div><dt>Raum</dt><dd class="num" [class.changed]="s.lesson.status === 'ROOM_CHANGE'">{{ roomLine(s.lesson) }}</dd></div>
+              <div><dt>Bis</dt><dd class="num">{{ hm(s.lesson.end) }}</dd></div>
+              <div class="wide"><dt>Lehrkraft</dt><dd [class.changed]="s.lesson.status === 'SUBSTITUTION'">{{ teacherLine(s.lesson, true) }}</dd></div>
             </dl>
             @if (s.lesson.status !== 'NORMAL') {
-              <p class="change"><span class="status" [class]="s.lesson.status">{{ s.lesson.statusLabel }}</span> {{ changeSentence(s.lesson) }}</p>
+              <p class="change">{{ s.lesson.statusLabel }}: {{ changeSentence(s.lesson) }}</p>
             }
             @if (s.lesson.note) {
               <p class="note"><sh-icon name="note" [size]="16" /> {{ s.lesson.note }}</p>
             }
             @if (s.then; as then) {
-              <p class="then">Danach {{ then.subject.code }} um {{ hm(then.start) }} in {{ roomLine(then) }}</p>
+              <p class="then">Danach <sh-line [code]="then.subject.code" [color]="then.color" /> um <span class="num">{{ hm(then.start) }}</span> in {{ roomLine(then) }}</p>
             }
           </article>
         }
 
-        @if (excuses().length) {
-          <section class="reminders" aria-label="Entschuldigungen">
+        @if (excuses().length || reminders().length) {
+          <section class="list todo" aria-label="Wichtig">
+            <h2>Wichtig</h2>
             @for (a of excuses(); track a.id) {
-              <a class="reminder excuse" routerLink="/abwesenheiten" [class.overdue]="a.state === 'OVERDUE'">
-                <sh-icon name="clipboard" [size]="18" />
-                <span><strong>{{ excuseText(a.daysLeft) }}: Entschuldigung abgeben</strong>
+              <a class="item" routerLink="/abwesenheiten" [class.urgent]="a.state === 'OVERDUE' || a.daysLeft <= 1">
+                <span class="mark"><sh-icon name="clipboard" [size]="16" /></span>
+                <span class="what"><strong>{{ excuseText(a.daysLeft) }}: Entschuldigung abgeben</strong>
                   <small>für {{ a.startDate === a.endDate ? fmt.dayMonth(a.startDate) : fmt.dayMonthShort(a.startDate) + ' bis ' + fmt.dayMonth(a.endDate) }}@if (a.reason) {, {{ a.reason }}}</small></span>
               </a>
             }
-          </section>
-        }
-
-        @if (reminders().length) {
-          <section class="reminders" aria-label="Erinnerungen">
             @for (r of reminders(); track r.event.key) {
-              <a class="reminder" routerLink="/kalender" [queryParams]="{ datum: r.event.date }" [style.--k]="kinds[r.event.kind].color" [style.--ks]="kinds[r.event.kind].soft">
-                <sh-icon name="bell" [size]="18" />
-                <span><strong>{{ until(r.daysUntil) }}: {{ r.event.title }}</strong>
-                  <small>{{ fmt.long(r.event.date) }}</small></span>
+              <a class="item" routerLink="/kalender" [queryParams]="{ datum: r.event.date }" [style.--k]="kinds[r.event.kind].color">
+                <span class="mark kind"></span>
+                <span class="what"><strong>{{ until(r.daysUntil) }}: {{ r.event.title }}</strong>
+                  <small>{{ r.event.kindLabel }}, {{ fmt.long(r.event.date) }}</small></span>
               </a>
             }
           </section>
         }
 
-        <section class="changes">
+        @if (courseDue().length) {
+          <section class="list course-due" aria-label="Nächste Abgaben in Kursen">
+            <h2>Nächste Abgaben <a routerLink="/kurse">Kurse</a></h2>
+            @for (a of courseDue(); track a.itemId) {
+              <a class="item" [routerLink]="['/kurse', a.courseId]" [queryParams]="{ inhalt: a.itemId }" [class.urgent]="a.state === 'OVERDUE'">
+                <sh-line [code]="a.subjectCode ?? a.courseName.slice(0, 3).toUpperCase()" [color]="a.color" />
+                <span class="what"><strong>{{ a.title }}</strong>
+                  <small [class.late]="a.state === 'OVERDUE'">{{ dueRelative(a.dueAt) }}, {{ dueLabel(a.dueAt) }}</small></span>
+              </a>
+            }
+          </section>
+        }
+
+        <section class="list changes">
           <h2>Änderungen</h2>
           @for (c of d.changes; track c.key) {
-            <a class="change-row" [routerLink]="['/stundenplan']" [queryParams]="{ datum: c.date, stunde: c.key }">
-              <span class="bar" [class]="c.status"></span>
-              <span class="when">
-                {{ c.date === d.date ? dayTitle() : fmt.weekday(c.date) }}
-                <small>{{ hm(c.start) }}</small>
-              </span>
-              <span class="what">
-                <strong>{{ c.subject.code }}</strong>
-                <small>{{ changeSentence(c) }}</small>
-              </span>
+            <a class="item" [routerLink]="['/stundenplan']" [queryParams]="{ datum: c.date, stunde: c.key }">
+              <span class="when"><span>{{ c.date === d.date ? dayTitle() : fmt.weekdayShort(c.date) }}</span><span class="num">{{ hm(c.start) }}</span></span>
+              <sh-line [code]="c.subject.code" [color]="c.color" />
+              <span class="what"><strong class="st" [class]="c.status">{{ c.statusLabel }}</strong><small>{{ changeSentence(c) }}</small></span>
             </a>
           } @empty {
             <p class="none">Keine Vertretungen oder Entfälle. Alles nach Plan.</p>
           }
         </section>
 
-        <section class="upcoming">
+        <section class="list upcoming">
           <h2>Demnächst <a routerLink="/kalender" [queryParams]="{}">Kalender</a></h2>
           @for (u of upcomingOpen().slice(0, 5); track u.event.key) {
-            <a class="up-row" routerLink="/kalender" [queryParams]="{ datum: u.event.date }" [style.--k]="kinds[u.event.kind].color">
-              <span class="when"><strong>{{ until(u.daysUntil) }}</strong><small>{{ fmt.weekday(u.event.date).slice(0, 2) }}, {{ fmt.dayMonthShort(u.event.date) }}</small></span>
-              <span class="what"><strong>{{ u.event.title }}</strong><small>{{ u.event.kindLabel }}@if (u.event.scope === 'PRIVATE') {, privat}</small></span>
+            <a class="item" routerLink="/kalender" [queryParams]="{ datum: u.event.date }" [style.--k]="kinds[u.event.kind].color">
+              <span class="when"><span>{{ fmt.weekdayShort(u.event.date) }}</span><span class="num">{{ fmt.dayMonthShort(u.event.date) }}</span></span>
+              @if (u.event.subjectCode) { <sh-line [code]="u.event.subjectCode" /> } @else { <span class="mark kind"></span> }
+              <span class="what"><strong>{{ u.event.title }}</strong><small>{{ u.event.kindLabel }}, {{ until(u.daysUntil).toLowerCase() }}@if (u.event.scope === 'PRIVATE') {, privat}</small></span>
             </a>
           } @empty {
             <p class="none">Keine Prüfungen oder Termine in den nächsten zwei Wochen.</p>
@@ -156,10 +168,10 @@
         </section>
 
         @if (homework().length) {
-          <section class="upcoming homework">
+          <section class="list homework">
             <h2>Hausübungen <a routerLink="/hausuebungen">Alle</a></h2>
             @for (h of homework().slice(0, 5); track h.id) {
-              <div class="hw-row" [class.late]="h.dueDate && h.dueDate < todayIso">
+              <div class="item hw" [class.late]="h.dueDate && h.dueDate < todayIso">
                 <button type="button" class="hw-check" (click)="doneHomework(h)" [attr.aria-label]="'Erledigt: ' + h.title"></button>
                 <span class="what"><strong>{{ h.title }}</strong>
                   <small>@if (h.subjectCode) {{{ h.subjectCode }}, }{{ h.dueDate ? (h.dueDate === todayIso ? 'heute' : fmt.weekday(h.dueDate)) : 'ohne Termin' }}</small></span>
@@ -168,8 +180,20 @@
           </section>
         }
 
+        @if (courseFiles().length) {
+          <section class="list course-files" aria-label="Neue Dateien in deinen Kursen">
+            <h2>Neue Dateien in Kursen</h2>
+            @for (f of courseFiles(); track f.itemId) {
+              <a class="item" [routerLink]="['/kurse', f.courseId]" [queryParams]="{ inhalt: f.itemId }">
+                <span class="mark"><sh-icon [name]="fileIcon(f.contentType)" [size]="16" /></span>
+                <span class="what"><strong>{{ f.title }}</strong><small>{{ f.courseName }}, {{ rel(f.createdAt) }}</small></span>
+              </a>
+            }
+          </section>
+        }
+
         @if (feed().length) {
-          <section class="feed">
+          <section class="list feed">
             <h2>Neu in deinen Klassen</h2>
             @for (f of feed(); track f.id) {
               <a class="feed-row" [routerLink]="['/klassen', f.classroomId]" [class.unread]="f.unread">

@@ -90,6 +90,7 @@ public class MockSeeder {
         seedChats(school);
         seedEvents(school);
         seedGrades(school);
+        seedCourses(school);
         LOG.info("Demo-Schule bereit (Klassenräume, Mitglieder, Beispielinhalte).");
     }
 
@@ -285,6 +286,149 @@ public class MockSeeder {
             entry(sa, s, (double) (mia ? 3 : dist[(h / 11) % dist.length]), null);
             entry(amMit, s, (double) (mia ? 2 : dist[(h / 5) % dist.length]), null);
         }
+    }
+
+    // ── Kurse ─────────────────────────────────────────────────
+
+    /**
+     * Demo-Kurse der 4BHITM im laufenden Schuljahr und zwei aus früheren Jahren (für die Reiter "2. Jahr", "3. Jahr").
+     * Enthält einen Entwurf, einen Abschnitt im Entwurf, eine geplante Freigabe und Abgaben.
+     */
+    private void seedCourses(String school) {
+        if (at.schoolhub.course.Course.count() > 0) return;
+        Classroom c4b = Classroom.find(school, "4BHITM").orElseThrow();
+        List<Long> studentIds = ClassroomMember.<ClassroomMember>list("id.classroomId", c4b.id).stream()
+                .filter(m -> m.role != ClassRole.TEACHER).map(m -> m.id.userId).toList();
+        AppUser huber = byName(school, MockSchool.teacherUsername("HUB"));
+        AppUser wagner = byName(school, MockSchool.teacherUsername("WAG"));
+        AppUser mia = byName(school, MockSchool.usernameFor("Mia Gruber"));
+        AppUser jonas = byName(school, MockSchool.usernameFor("Jonas Mayer"));
+        LocalDate today = LocalDate.now(VIENNA);
+        int year = at.schoolhub.course.SchoolYear.of(today);
+
+        var pos = course(school, year, "Programmieren und Software Engineering", "POS", huber, c4b, studentIds,
+                "Java, Collections, Streams und das Semesterprojekt. Abgaben bitte immer als ZIP.");
+        var allg = section(pos, "Allgemeines", 0, true);
+        item(pos, allg, "TEXT", "Willkommen im Kurs", "Hier findet ihr Unterlagen, Übungen und Abgaben für POS. "
+                + "Fragen bitte im Klassenchat oder direkt an mich.", null, true, null, null, null, today.minusDays(60));
+        fileItem(pos, allg, "Semesterplan POS", "Semesterplan POS 4BHITM.pdf", MiniPdf.page("Semesterplan POS 4BHITM",
+                List.of("Sept: Wiederholung OOP", "Okt: Collections", "Nov: Streams und Lambdas", "Dez: Semesterprojekt")), today.minusDays(60));
+        item(pos, allg, "LINK", "Java-Dokumentation (Java 21)", null, "https://docs.oracle.com/en/java/javase/21/docs/api/",
+                true, null, null, null, today.minusDays(60));
+
+        var streams = section(pos, "Collections und Streams", 1, true);
+        fileItem(pos, streams, "Folien: Streams und Lambdas", "Folien Streams.pdf", MiniPdf.page("Streams und Lambdas",
+                List.of("filter, map, reduce", "Collectors.groupingBy", "Methodenreferenzen")), today.minusDays(2));
+        var ue7 = item(pos, streams, "ASSIGNMENT", "Übung 07: Collections", "Implementiert die Klasse Library mit Map und Set. "
+                + "Abgabe als ZIP mit allen .java-Dateien.", null, true, null, dueAt(today.minusDays(5)), "zip,java", today.minusDays(14));
+        item(pos, streams, "ASSIGNMENT", "Übung 08: Streams", "Löst die Aufgaben 1 bis 6 mit Streams, ohne Schleifen.",
+                null, true, null, dueAt(today.plusDays(3)), "zip", today.minusDays(2));
+        submission(ue7, mia, "uebung07_gruber.zip", today.minusDays(6), false);
+        submission(ue7, jonas, "uebung07_mayer.zip", today.minusDays(4), true);
+
+        var proj = section(pos, "Semesterprojekt: Bibliotheksverwaltung", 2, true);
+        item(pos, proj, "TEXT", "Projektauftrag", "Der Projektauftrag wird nach der Besprechung freigegeben.",
+                null, true, today.plusDays(7).atStartOfDay(VIENNA).toInstant(), null, null, today.minusDays(1));
+        item(pos, proj, "ASSIGNMENT", "Projektabgabe", "Entwurf – Details folgen.", null, false, null,
+                dueAt(today.plusDays(30)), "zip,pdf", today.minusDays(1));
+        var test = section(pos, "Vorbereitung Test 2", 3, false);
+        fileItem(pos, test, "Übungsblatt Test 2", "Uebungsblatt Test 2.pdf", MiniPdf.page("Übungsblatt Test 2",
+                List.of("Aufgabe 1: groupingBy", "Aufgabe 2: flatMap")), today.minusDays(1));
+
+        var am = course(school, year, "Angewandte Mathematik", "AM", wagner, c4b, studentIds,
+                "Differentialrechnung und Statistik.");
+        var amAllg = section(am, "Kapitel 3: Differentialrechnung", 0, true);
+        fileItem(am, amAllg, "Formelsammlung", "Formelsammlung Differentialrechnung.pdf", MiniPdf.page("Formelsammlung",
+                List.of("(x^n)' = n * x^(n-1)", "(e^x)' = e^x")), today.minusDays(9));
+        item(am, amAllg, "ASSIGNMENT", "Hausübung Ableitungen", "Buch S. 84, Nr. 3 bis 7. Foto oder PDF.", null, true, null,
+                dueAt(today.plusDays(6)), "pdf,jpg,png", today.minusDays(3));
+
+        var pos3 = course(school, year - 1, "Programmieren und Software Engineering", "POS", huber, null, studentIds,
+                "Kurs aus der 3BHITM.");
+        var oop = section(pos3, "Objektorientierung", 0, true);
+        fileItem(pos3, oop, "Skript OOP", "Skript OOP.pdf", MiniPdf.page("Skript OOP", List.of("Klassen", "Vererbung")),
+                today.minusDays(300));
+        var pos2 = course(school, year - 2, "Programmieren und Software Engineering", "POS", huber, null, studentIds,
+                "Kurs aus der 2BHITM.");
+        var basics = section(pos2, "Grundlagen", 0, true);
+        fileItem(pos2, basics, "Skript Grundlagen", "Skript Grundlagen.pdf", MiniPdf.page("Skript Grundlagen",
+                List.of("Variablen", "Schleifen")), today.minusDays(650));
+    }
+
+    private static Instant dueAt(LocalDate day) {
+        return day.atTime(23, 59).atZone(VIENNA).toInstant();
+    }
+
+    private at.schoolhub.course.Course course(String school, int year, String name, String subject, AppUser teacher,
+                                              Classroom room, List<Long> students, String description) {
+        var c = new at.schoolhub.course.Course();
+        c.school = school;
+        c.schoolYear = year;
+        c.name = name;
+        c.subjectCode = subject;
+        c.description = description;
+        c.ownerId = teacher.id;
+        c.classroomId = room == null ? null : room.id;
+        c.persist();
+        at.schoolhub.course.CourseMember.create(c.id, teacher.id, at.schoolhub.course.CourseMember.Role.TEACHER);
+        students.forEach(id -> at.schoolhub.course.CourseMember.create(c.id, id, at.schoolhub.course.CourseMember.Role.STUDENT));
+        return c;
+    }
+
+    private at.schoolhub.course.CourseSection section(at.schoolhub.course.Course c, String title, int pos, boolean visible) {
+        var s = new at.schoolhub.course.CourseSection();
+        s.courseId = c.id;
+        s.title = title;
+        s.position = pos;
+        s.visible = visible;
+        s.persist();
+        return s;
+    }
+
+    private at.schoolhub.course.CourseItem item(at.schoolhub.course.Course c, at.schoolhub.course.CourseSection s, String kind,
+                                                String title, String description, String url, boolean visible, Instant visibleFrom,
+                                                Instant due, String types, LocalDate created) {
+        var i = new at.schoolhub.course.CourseItem();
+        i.courseId = c.id;
+        i.sectionId = s.id;
+        i.kind = at.schoolhub.course.CourseItem.Kind.valueOf(kind);
+        i.title = title;
+        i.description = description;
+        i.url = url;
+        i.visible = visible;
+        i.visibleFrom = visibleFrom;
+        i.dueAt = due;
+        i.allowedTypes = types;
+        i.position = (int) at.schoolhub.course.CourseItem.count("sectionId", s.id);
+        i.createdAt = created.atTime(9, 0).atZone(VIENNA).toInstant();
+        i.persist();
+        return i;
+    }
+
+    private void fileItem(at.schoolhub.course.Course c, at.schoolhub.course.CourseSection s, String title, String name,
+                          byte[] content, LocalDate created) {
+        var i = item(c, s, "FILE", title, null, null, true, null, null, null, created);
+        i.fileName = name;
+        i.fileType = ContentTypes.forName(name);
+        i.fileSize = (long) content.length;
+        i.fileKey = storage.store(content);
+    }
+
+    private void submission(at.schoolhub.course.CourseItem i, AppUser student, String name, LocalDate day, boolean late) {
+        var sub = new at.schoolhub.course.CourseSubmission();
+        sub.itemId = i.id;
+        sub.studentId = student.id;
+        sub.submittedAt = day.atTime(20, 15).atZone(VIENNA).toInstant();
+        sub.status = late ? at.schoolhub.course.CourseSubmission.Status.LATE : at.schoolhub.course.CourseSubmission.Status.SUBMITTED;
+        sub.persist();
+        byte[] zip = ("PK demo " + name).getBytes(StandardCharsets.UTF_8);
+        var f = new at.schoolhub.course.CourseSubmissionFile();
+        f.submissionId = sub.id;
+        f.originalName = name;
+        f.contentType = ContentTypes.forName(name);
+        f.sizeBytes = zip.length;
+        f.storageKey = storage.store(zip);
+        f.persist();
     }
 
     private Gradebook book(Classroom c, AppUser teacher, String subject, String title, boolean showAverage) {

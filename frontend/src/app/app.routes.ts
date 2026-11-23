@@ -75,6 +75,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/classrooms/classroom').then((m) => m.ClassroomPage),
       },
       {
+        path: 'kurse',
+        title: 'Kurse – SchoolHub',
+        loadComponent: () => import('./features/courses/courses').then((m) => m.CoursesPage),
+      },
+      {
+        path: 'kurse/:id',
+        title: 'Kurs – SchoolHub',
+        loadComponent: () => import('./features/courses/course').then((m) => m.CoursePage),
+      },
+      {
         path: 'chats',
         title: 'Chats – SchoolHub',
         loadComponent: () => import('./features/chats/chats').then((m) => m.ChatsPage),

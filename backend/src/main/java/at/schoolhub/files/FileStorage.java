@@ -19,7 +19,7 @@ import java.util.UUID;
  * Datenbank – so kann ein Dateiname nie einen Pfad außerhalb des Speicherordners erzeugen.
  */
 @ApplicationScoped
-public class FileStorage {
+public class FileStorage implements BlobStore {
 
     private static final Logger LOG = Logger.getLogger(FileStorage.class);
 

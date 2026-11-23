@@ -61,6 +61,11 @@ hell und dunkel.
   live Schnitte und einen Notenvorschlag; die Note legt die Lehrkraft selbst fest. Export für Excel.
 - **Meine Noten und Notenrechner**: Schüler:innen sehen freigegebene Noten und rechnen aus, was sie
   für ihre Wunschnote brauchen („Was brauche ich bei der SA für eine 2?“).
+- **Kurse**: wie Moodle, nur aufgeräumter. Abschnitte mit Dateien, Aufgaben, Texten und Links, Abgabe per
+  Ziehen und Ablegen mit Prüfung von Typ und Größe, Entwürfe und geplante Freigaben, Abgabenliste für Lehrkräfte.
+  Nach Schuljahr gefiltert („1. Jahr“ bis „4. Jahr“).
+- **Stundenplan anderer**: mit „Stundenplan wechseln“ zu jeder Klasse, Lehrkraft oder jedem Raum (auch mehreren Räumen);
+  freie Stunden eines Raums sind markiert.
 - **Extras**: Fehlstunden-Ampel pro Fach, Hausübungs-Tracker mit Erinnerung, freie Räume finden,
   Umfragen im Chat und ein Abo-Link für den eigenen Kalender (Apple, Google, Outlook).
 - **Demo-Modus**: eine erfundene Beispielschule (HTL, vier Klassen, 13 Lehrkräfte, Vertretungen

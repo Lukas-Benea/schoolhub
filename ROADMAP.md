@@ -103,6 +103,19 @@ Legende: ⬜ offen · 🟨 in Arbeit · ✅ fertig
 - [x] Umfragen im Chat (eine oder mehrere Antworten, anonym möglich, live, beendbar)
 - [x] iCal-Abo-Link (Stundenplan der nächsten Wochen und Termine), neu erzeugbar und löschbar
 
+## Stufe 8b – Kurse & Stundenplan-Ansichten ✅
+
+- [x] Kurse im Moodle-Aufbau: Kurs → Abschnitte → Inhalte (Datei, Aufgabe, Text, Link) → Abgaben
+  - Schuljahr-Reiter (Schüler:innen: „1. Jahr“ bis aktueller Jahrgang, Lehrkräfte: Schuljahre), Suche, Kacheln
+  - Abschnitte aufklappbar, Navigation links (am Handy ausklappbar), Brotkrümel, Deep Links (`?abschnitt=`, `?inhalt=`, `?abgaben=`)
+  - Abgabe per Ziehen oder Auswahl, Prüfung von Typ, Größe und Anzahl (Browser und Backend), Bestätigung, Zurückziehen bis zur Frist
+  - Lehrkraft: Bearbeiten-Schalter, Abschnitte/Inhalte anlegen, umbenennen, per Ziehen oder Pfeilen sortieren, Entwurf / freigegeben / „freigeben ab“, Abgabenliste mit Download
+  - Rechte im Backend: Schüler:innen sehen keine Entwürfe, keine fremden Abgaben; fremde Kurse liefern 404
+  - „Heute“: nächste Abgaben und neue Dateien aus Kursen; Stunden-Detail zeigt fällige Kurs-Aufgaben im Fach
+- [x] Stundenplan: „Stundenplan wechseln“ zu Klasse, Lehrkraft oder Raum (Suche, Vorschläge, zuletzt angesehen), mehrere Räume gleichzeitig, freie Stunden im Raumplan markiert, Datumsauswahl, alles als URL (`?typ=raum&name=LAB1,LAB2&datum=…`)
+- [x] Freie Räume mit teilbarem Link (`?datum=…&stunde=…`) und Sprung zum Raumplan
+- [ ] Offen: zwei Pläne nebeneinander vergleichen, Filter nach Gebäude/Stockwerk (Untis liefert dazu keine Daten), Import aus Moodle
+
 ## Stufe 9 – Feinschliff & Veröffentlichung ⬜
 
 - [ ] E2E-Tests (Playwright), Barrierefreiheit (WCAG AA), Performance

@@ -20,9 +20,9 @@
 @if (data(); as d) {
   <div class="filters">
     <div class="units" role="group" aria-label="Stunde">
-      <button type="button" class="chip" [class.on]="unit() === null" (click)="unit.set(null)">Ganzer Tag</button>
+      <button type="button" class="chip" [class.on]="unit() === null" (click)="pickUnit(null)">Ganzer Tag</button>
       @for (u of d.timegrid; track u.name) {
-        <button type="button" class="chip" [class.on]="unit() === u.name" (click)="unit.set(u.name)" [title]="hm(u.start) + '–' + hm(u.end)">
+        <button type="button" class="chip" [class.on]="unit() === u.name" (click)="pickUnit(u.name)" [title]="hm(u.start) + '–' + hm(u.end)">
           {{ u.name }}.
         </button>
       }
@@ -53,7 +53,7 @@
       <tbody>
         @for (r of rooms(); track r.code) {
           <tr>
-            <th class="room" scope="row"><strong>{{ r.code }}</strong>@if (r.name && r.name !== r.code) {<small>{{ r.name }}</small>}</th>
+            <th class="room" scope="row"><a [routerLink]="['/stundenplan']" [queryParams]="{ typ: 'raum', name: r.code, datum: d.date }" [title]="'Plan von ' + r.code"><strong>{{ r.code }}</strong></a>@if (r.name && r.name !== r.code) {<small>{{ r.name }}</small>}</th>
             @for (u of d.timegrid; track u.name) {
               <td [class.yes]="isFree(r, u.name)" [class.sel]="unit() === u.name"
                 [attr.aria-label]="u.name + '. Stunde ' + (isFree(r, u.name) ? 'frei' : 'belegt')"></td>

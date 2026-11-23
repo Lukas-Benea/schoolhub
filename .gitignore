@@ -16,3 +16,6 @@ backend/target/
 frontend/node_modules/
 frontend/dist/
 frontend/.angular/
+
+# Hochgeladene Dateien im Entwicklungsmodus
+backend/data/

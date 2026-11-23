@@ -9,7 +9,7 @@
   h1 {
     font-size: var(--t-2xl);
     font-weight: 800;
-    letter-spacing: -0.035em;
+    letter-spacing: 0;
   }
 
   p {
@@ -51,8 +51,6 @@ textarea {
   h2 {
     margin-bottom: 0.375rem;
     font-size: var(--t-sm);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--ink-2);
 
     small {

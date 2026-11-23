@@ -29,6 +29,17 @@ public interface UntisGateway {
      */
     java.util.Map<String, java.util.List<java.time.LocalTime>> roomUsage(UntisLogin login, LocalDate date);
 
+    /** Untis-Elementtypen für {@link #elementTimetable}. */
+    int ELEMENT_KLASSE = 1;
+    int ELEMENT_TEACHER = 2;
+    int ELEMENT_ROOM = 4;
+
+    /**
+     * Stundenplan einer Klasse, Lehrkraft oder eines Raums, gesucht über das Kürzel (z. B. "4BHITM", "HUB", "E58").
+     * Wirft {@code NO_RIGHT}, wenn das Konto diesen Plan nicht sehen darf, und {@code PROTOCOL}, wenn es das Kürzel nicht gibt.
+     */
+    List<UntisPeriod> elementTimetable(UntisLogin login, int elementType, String name, LocalDate from, LocalDate to);
+
     /** Abwesenheiten der angemeldeten Schülerin bzw. des Schülers. */
     List<UntisModels.UntisAbsence> absences(UntisLogin login, LocalDate from, LocalDate to);
 

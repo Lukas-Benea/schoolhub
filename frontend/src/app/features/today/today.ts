@@ -1,13 +1,16 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { FeedItem, HomeworkItem, Lesson, TodayResponse, UpcomingEvent } from '../../core/api.types';
+import { CourseRecentFile, CourseUpcoming, FeedItem, HomeworkItem, Lesson, TodayResponse, UpcomingEvent } from '../../core/api.types';
 import { KIND_STYLE, untilText } from '../../shared/event-kinds';
 import { AbsenceStore } from '../../core/absence-store.service';
 import { AuthService } from '../../core/auth.service';
 import { addDays, fmt, hm, minutesOf, relativeMinutes, relativeTime, todayIso } from '../../core/dates';
 import { errorMessage } from '../../core/errors';
 import { Icon } from '../../shared/icon';
+import { SubjectLine } from '../../shared/subjects';
+import { dueLabel, dueRelative } from '../../shared/due';
+import { fileIcon } from '../../shared/files';
 import { changeSentence, roomLine, teacherLine } from '../../shared/lesson-format';
 
 const PX_PER_MIN = 1.5;
@@ -23,7 +26,7 @@ interface Block {
 
 @Component({
   selector: 'sh-today',
-  imports: [Icon, RouterLink],
+  imports: [Icon, RouterLink, SubjectLine],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './today.html',
   styleUrl: './today.scss',
@@ -38,6 +41,12 @@ export class TodayPage {
   /** Offene Hausübungen bis morgen (und überfällige). */
   protected readonly homework = signal<HomeworkItem[]>([]);
   protected readonly todayIso = todayIso();
+  /** Aus Kursen: nächste Abgaben und neue Dateien. */
+  protected readonly courseDue = signal<CourseUpcoming[]>([]);
+  protected readonly courseFiles = signal<CourseRecentFile[]>([]);
+  protected readonly dueLabel = dueLabel;
+  protected readonly dueRelative = dueRelative;
+  protected readonly fileIcon = fileIcon;
   protected readonly kinds = KIND_STYLE;
   protected readonly until = untilText;
   /** Termine, an die heute erinnert wird (laut eigenen Erinnerungs-Einstellungen). */
@@ -165,6 +174,8 @@ export class TodayPage {
     this.absenceStore.refresh();
     this.api.upcomingEvents(14).subscribe({ next: (u) => this.upcoming.set(u), error: () => this.upcoming.set([]) });
     this.api.classroomFeed(4).subscribe({ next: (f) => this.feed.set(f), error: () => this.feed.set([]) });
+    this.api.courseUpcoming(3).subscribe({ next: (u) => this.courseDue.set(u), error: () => this.courseDue.set([]) });
+    this.api.courseRecentFiles(7, 4).subscribe({ next: (f) => this.courseFiles.set(f), error: () => this.courseFiles.set([]) });
     if (this.auth.user()?.role === 'SCHUELER') {
       const tomorrow = addDays(todayIso(), 1);
       this.api.homework().subscribe({

@@ -35,6 +35,16 @@ public class TimetableResource {
         return service.timetable(currentUser.id(), start, end);
     }
 
+    /** Plan einer Klasse, Lehrkraft oder eines Raums: {@code ?type=klasse|lehrer|raum&name=4BHITM&from=…&to=…}. */
+    @GET
+    @Path("/element")
+    public TimetableResponse element(@QueryParam("type") String type, @QueryParam("name") String name,
+                                     @QueryParam("from") String from, @QueryParam("to") String to) {
+        LocalDate start = from != null ? parse(from) : TimetableService.mondayOf(time.today());
+        LocalDate end = to != null ? parse(to) : start.plusDays(6);
+        return service.element(currentUser.id(), type, name, start, end);
+    }
+
     @GET
     @Path("/meta")
     public TimetableMeta meta() {

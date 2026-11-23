@@ -3,7 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   Absence, AbsenceResponse, AbsenceStats, FreeRooms, Gradebook, GradebookSummary, GradeColumnInput, GradeEntryInput,
-  HomeworkItem, MyGradebook, Poll, MoodleAssignmentDetail, MoodleAssignmentList, MoodleStatus, AdminStatus, AnnouncementPage, AuthConfig, CalendarEvent, CalendarOptions, CalendarResponse, EventInput, UpcomingEvent, ChatMessage, ChatSearchHit, ChatSummary, Contact, MessagePage, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
+  HomeworkItem, MyGradebook, Poll, CourseDetail, CourseInput, CourseItemInput, CourseList, CourseRecentFile,
+  CourseSubmissionOverview, CourseUpcoming, TimetableElementType, MoodleAssignmentDetail, MoodleAssignmentList, MoodleStatus, AdminStatus, AnnouncementPage, AuthConfig, CalendarEvent, CalendarOptions, CalendarResponse, EventInput, UpcomingEvent, ChatMessage, ChatSearchHit, ChatSummary, Contact, MessagePage, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
   FolderEntry, Member, LoginResponse, LoginType, RefreshResponse, SearchHit, Settings,
   TimetableMeta, TimetableResponse, TodayResponse, User,
 } from './api.types';
@@ -47,6 +48,13 @@ export class Api {
 
   refresh(date: string) {
     return this.http.post<RefreshResponse>('/api/timetable/refresh', {}, { params: { date } });
+  }
+
+  /** Plan einer Klasse, Lehrkraft oder eines Raums. */
+  elementTimetable(type: TimetableElementType, name: string, from: string, to: string) {
+    return this.http.get<TimetableResponse>('/api/timetable/element', {
+      params: new HttpParams().set('type', type).set('name', name).set('from', from).set('to', to),
+    });
   }
 
   meta() {
@@ -432,5 +440,108 @@ export class Api {
 
   deleteIcalLink() {
     return this.http.delete<void>('/api/ical');
+  }
+
+  // ── Kurse ─────────────────────────────────────────────────
+
+  courses(year?: number | null, q?: string | null) {
+    let params = new HttpParams();
+    if (year) params = params.set('year', year);
+    if (q) params = params.set('q', q);
+    return this.http.get<CourseList>('/api/courses', { params });
+  }
+
+  courseOptions() {
+    return this.http.get<{ classrooms: { id: number; name: string }[]; currentYear: number }>('/api/courses/options');
+  }
+
+  createCourse(body: CourseInput) {
+    return this.http.post<CourseDetail>('/api/courses', body);
+  }
+
+  course(id: number) {
+    return this.http.get<CourseDetail>(`/api/courses/${id}`);
+  }
+
+  updateCourse(id: number, body: CourseInput) {
+    return this.http.put<CourseDetail>(`/api/courses/${id}`, body);
+  }
+
+  deleteCourse(id: number) {
+    return this.http.delete<void>(`/api/courses/${id}`);
+  }
+
+  enrollCourse(id: number) {
+    return this.http.post<CourseDetail>(`/api/courses/${id}/enroll`, {});
+  }
+
+  addCourseSection(id: number, title: string) {
+    return this.http.post<CourseDetail>(`/api/courses/${id}/sections`, { title });
+  }
+
+  updateCourseSection(id: number, sectionId: number, body: { title?: string; visible?: boolean }) {
+    return this.http.put<CourseDetail>(`/api/courses/${id}/sections/${sectionId}`, body);
+  }
+
+  deleteCourseSection(id: number, sectionId: number) {
+    return this.http.delete<CourseDetail>(`/api/courses/${id}/sections/${sectionId}`);
+  }
+
+  orderCourseSections(id: number, ids: number[]) {
+    return this.http.put<CourseDetail>(`/api/courses/${id}/sections/order`, { ids });
+  }
+
+  addCourseItem(id: number, sectionId: number, body: CourseItemInput) {
+    return this.http.post<CourseDetail>(`/api/courses/${id}/sections/${sectionId}/items`, body);
+  }
+
+  addCourseFile(id: number, sectionId: number, file: File, title: string | null, visible: boolean) {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    if (title) form.append('title', title);
+    form.append('visible', String(visible));
+    return this.http.post<CourseDetail>(`/api/courses/${id}/sections/${sectionId}/files`, form, { reportProgress: true, observe: 'events' });
+  }
+
+  updateCourseItem(id: number, itemId: number, body: CourseItemInput) {
+    return this.http.put<CourseDetail>(`/api/courses/${id}/items/${itemId}`, body);
+  }
+
+  deleteCourseItem(id: number, itemId: number) {
+    return this.http.delete<CourseDetail>(`/api/courses/${id}/items/${itemId}`);
+  }
+
+  orderCourseItems(id: number, sectionId: number, ids: number[]) {
+    return this.http.put<CourseDetail>(`/api/courses/${id}/items/order`, { sectionId, ids });
+  }
+
+  courseItemFile(id: number, itemId: number) {
+    return this.http.get(`/api/courses/${id}/items/${itemId}/file`, { params: { download: 'true' }, responseType: 'blob' });
+  }
+
+  submitCourseItem(id: number, itemId: number, files: File[]) {
+    const form = new FormData();
+    for (const f of files) form.append('files', f, f.name);
+    return this.http.post<CourseDetail>(`/api/courses/${id}/items/${itemId}/submission`, form, { reportProgress: true, observe: 'events' });
+  }
+
+  withdrawCourseSubmission(id: number, itemId: number) {
+    return this.http.delete<CourseDetail>(`/api/courses/${id}/items/${itemId}/submission`);
+  }
+
+  courseSubmissions(id: number, itemId: number) {
+    return this.http.get<CourseSubmissionOverview>(`/api/courses/${id}/items/${itemId}/submissions`);
+  }
+
+  courseSubmissionFile(fileId: number) {
+    return this.http.get(`/api/course-files/${fileId}`, { params: { download: 'true' }, responseType: 'blob' });
+  }
+
+  courseUpcoming(limit = 5) {
+    return this.http.get<CourseUpcoming[]>('/api/courses/upcoming', { params: { limit } });
+  }
+
+  courseRecentFiles(days = 14, limit = 5) {
+    return this.http.get<CourseRecentFile[]>('/api/courses/recent-files', { params: { days, limit } });
   }
 }

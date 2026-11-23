@@ -7,38 +7,52 @@
     </p>
   </div>
 
-  <div class="controls">
-    <div class="nav-group" role="group" aria-label="Zeitraum wechseln">
-      <button type="button" class="btn icon" (click)="step(-1)"
-        [attr.aria-label]="effectiveView() === 'DAY' ? 'Vorheriger Tag' : 'Vorherige Woche'">
-        <sh-icon name="left" />
-      </button>
-      <button type="button" class="btn" (click)="goToday()">Heute</button>
-      <button type="button" class="btn icon" (click)="step(1)"
-        [attr.aria-label]="effectiveView() === 'DAY' ? 'Nächster Tag' : 'Nächste Woche'">
-        <sh-icon name="right" />
-      </button>
-    </div>
-
-    @if (!narrow()) {
-      <div class="segmented" role="group" aria-label="Ansicht">
-        <button type="button" [attr.aria-pressed]="view() === 'WEEK'" (click)="setView('WEEK')">Woche</button>
-        <button type="button" [attr.aria-pressed]="view() === 'DAY'" (click)="setView('DAY')">Tag</button>
-      </div>
-    }
-
-    @if (!narrow()) {
-      <button type="button" class="btn ghost" (click)="toggleWeekend()" [attr.aria-pressed]="showWeekend()">
-        {{ showWeekend() ? 'Wochenende ausblenden' : 'Wochenende zeigen' }}
-      </button>
-    }
-
-    <button type="button" class="btn ghost icon" (click)="refresh()" aria-label="Aktualisieren"
-      [class.spin]="loading()">
-      <sh-icon name="refresh" />
+  <div class="plan">
+    <span class="plan-label" [class.foreign]="!!source()">
+      <small>{{ sourceKind() }}</small>
+      <strong class="ellipsis" [title]="sourceLabel()">{{ sourceLabel() }}</strong>
+    </span>
+    <button type="button" class="btn primary" (click)="openSwitcher()" aria-haspopup="dialog">
+      <sh-icon name="swap" [size]="16" /> Stundenplan wechseln
     </button>
+    @if (source()) {
+      <button type="button" class="btn ghost" (click)="show(null)">Mein Plan</button>
+    }
   </div>
 </header>
+
+<div class="controls">
+  <div class="nav-group" role="group" aria-label="Zeitraum wechseln">
+    <button type="button" class="btn icon" (click)="step(-1)"
+      [attr.aria-label]="effectiveView() === 'DAY' ? 'Vorheriger Tag' : 'Vorherige Woche'">
+      <sh-icon name="left" />
+    </button>
+    <button type="button" class="btn" (click)="goToday()">Heute</button>
+    <button type="button" class="btn icon" (click)="step(1)"
+      [attr.aria-label]="effectiveView() === 'DAY' ? 'Nächster Tag' : 'Nächste Woche'">
+      <sh-icon name="right" />
+    </button>
+    <input class="date" type="date" [ngModel]="anchor()" (ngModelChange)="setDate($event)" aria-label="Datum wählen" />
+  </div>
+
+  <span class="spacer"></span>
+
+  @if (!narrow()) {
+    <div class="segmented" role="group" aria-label="Ansicht">
+      <button type="button" [attr.aria-pressed]="view() === 'WEEK'" (click)="setView('WEEK')">Woche</button>
+      <button type="button" [attr.aria-pressed]="view() === 'DAY'" (click)="setView('DAY')">Tag</button>
+    </div>
+    <button type="button" class="btn ghost" (click)="toggleWeekend()" [attr.aria-pressed]="showWeekend()">
+      {{ showWeekend() ? 'Ohne Wochenende' : 'Mit Wochenende' }}
+    </button>
+  }
+
+  @if (!source()) {
+    <button type="button" class="btn ghost icon" (click)="refresh()" aria-label="Aktualisieren" [class.spin]="loading()">
+      <sh-icon name="refresh" />
+    </button>
+  }
+</div>
 
 @if (effectiveView() === 'DAY') {
   <div class="day-chips" role="tablist" aria-label="Tag wählen">
@@ -73,7 +87,9 @@
           <span>{{ hm(u.start) }}</span>
         </div>
         @for (col of columns(); track col.date; let c = $index) {
-          <div class="cell" [class.today]="col.isToday" [style.grid-row]="r + 2" [style.grid-column]="c + 2"></div>
+          <div class="cell" [class.today]="col.isToday" [class.free]="isRoomCell(col, r)" [style.grid-row]="r + 2" [style.grid-column]="c + 2">
+            @if (isRoomCell(col, r)) { <span>frei</span> }
+          </div>
         }
       }
 
@@ -88,8 +104,8 @@
               <strong>{{ first(p).subject.code }}</strong>
               @if (hasNote(p)) { <sh-icon name="note" [size]="14" /> }
             </span>
-            <span class="room" [class.changed]="first(p).status === 'ROOM_CHANGE'">{{ roomLine(first(p)) }}</span>
-            <span class="teacher" [class.changed]="first(p).status === 'SUBSTITUTION'">{{ teacherLine(first(p)) }}</span>
+            <span class="room" [class.changed]="first(p).status === 'ROOM_CHANGE' && source()?.type !== 'raum'">{{ line2(first(p)) }}</span>
+            <span class="teacher" [class.changed]="first(p).status === 'SUBSTITUTION'">{{ line3(first(p)) }}</span>
             @if (first(p).status !== 'NORMAL') {
               <span class="flag">{{ first(p).statusLabel }}</span>
             } @else if (eventOf(p); as ev) {
@@ -120,8 +136,15 @@
                   }
                 </span>
                 <span class="row2">
-                  <span [class.changed]="first(p).status === 'ROOM_CHANGE'"><sh-icon name="pin" [size]="14" /> {{ roomLine(first(p)) }}</span>
-                  <span [class.changed]="first(p).status === 'SUBSTITUTION'"><sh-icon name="teacher" [size]="14" /> {{ teacherLine(first(p), true) }}</span>
+                  @if (source()?.type === 'raum' || source()?.type === 'lehrer') {
+                    <span><sh-icon name="users" [size]="14" /> {{ first(p).klassen.join(', ') || '–' }}</span>
+                  }
+                  @if (source()?.type !== 'raum' || (source()?.names?.length ?? 0) > 1) {
+                    <span [class.changed]="first(p).status === 'ROOM_CHANGE'"><sh-icon name="pin" [size]="14" /> {{ roomLine(first(p)) }}</span>
+                  }
+                  @if (source()?.type !== 'lehrer') {
+                    <span [class.changed]="first(p).status === 'SUBSTITUTION'"><sh-icon name="teacher" [size]="14" /> {{ teacherLine(first(p), true) }}</span>
+                  }
                   @if (p.span > 1) { <span>{{ p.span }} Einheiten</span> }
                 </span>
                 @let extra = first(p).lessonText ?? first(p).info ?? first(p).substText;
@@ -137,15 +160,15 @@
               </button>
             </li>
           } @else if (!covered) {
-            <li class="slot free">
+            <li class="slot free" [class.room-free]="singleRoom()">
               <span class="slot-time"><strong>{{ hm(u.start) }}</strong></span>
-              <span class="gap">Frei</span>
+              <span class="gap">{{ singleRoom() ? 'Raum frei' : 'Frei' }}</span>
             </li>
           }
         }
       </ol>
       @if (!col.placed.length) {
-        <p class="no-lessons">An diesem Tag hast du keinen Unterricht.</p>
+        <p class="no-lessons">{{ source() ? 'An diesem Tag ist hier kein Unterricht eingetragen.' : 'An diesem Tag hast du keinen Unterricht.' }}</p>
       }
     }
   }
@@ -155,6 +178,7 @@
     <span><i class="l-ROOM_CHANGE"></i>Raumänderung</span>
     <span><i class="l-CANCELLED"></i>Entfall</span>
     <span><i class="l-EXAM"></i>Prüfung</span>
+    @if (singleRoom()) { <span><i class="l-FREE"></i>Raum frei</span> }
     <span class="stamp">
       @if (data()!.stale) { Untis nicht erreichbar, }
       Stand {{ fetchedLabel() }} Uhr, Quelle {{ data()!.source === 'mock' ? 'Demo-Daten' : 'WebUntis' }}
@@ -165,9 +189,75 @@
 }
 
 @if (selected(); as l) {
-  <sh-lesson-sheet [lesson]="l" (closed)="closeSheet()" (changed)="onLessonChange($event)" />
+  <sh-lesson-sheet [lesson]="l" [foreign]="!!source()" [due]="dueFor(l)" (closed)="closeSheet()" (changed)="onLessonChange($event)" />
 }
 
 @if (toast()) {
   <div class="toast" role="status">{{ toast() }}</div>
+}
+
+@if (switcherOpen()) {
+  <div class="switch-backdrop" (click)="switcherOpen.set(false)"></div>
+  <section class="switcher" role="dialog" aria-modal="true" aria-labelledby="switch-title" (keydown.escape)="switcherOpen.set(false)">
+    <header>
+      <h2 id="switch-title">Stundenplan wechseln</h2>
+      <button type="button" class="btn ghost icon" (click)="switcherOpen.set(false)" aria-label="Schließen"><sh-icon name="close" /></button>
+    </header>
+    <div class="seg" role="tablist" aria-label="Art des Plans">
+      @for (t of ['klasse', 'lehrer', 'raum']; track t) {
+        <button type="button" role="tab" [attr.aria-selected]="switchType() === t" (click)="switchType.set($any(t)); switchQuery.set('')">
+          {{ t === 'klasse' ? 'Klassen' : t === 'lehrer' ? 'Lehrkräfte' : 'Räume' }}
+        </button>
+      }
+    </div>
+    <label class="search">
+      <sh-icon name="search" [size]="16" />
+      <span class="visually-hidden">Suchen</span>
+      <input id="switch-search" type="search" [ngModel]="switchQuery()" (ngModelChange)="switchQuery.set($event)" (keydown)="onSwitchKey($event)"
+        [placeholder]="switchType() === 'klasse' ? 'Klasse, z. B. 4AHITM' : switchType() === 'lehrer' ? 'Name oder Kürzel' : 'Raum, z. B. LAB1'"
+        autocomplete="off" />
+    </label>
+
+    @if (!switchQuery() && recent().length) {
+      <div class="recent">
+        <small>Zuletzt angesehen</small>
+        <div class="chips">
+          @for (r of recent(); track r.type + r.code) {
+            <button type="button" class="chip" (click)="showRecent(r)">{{ typeLabel[r.type] }} {{ r.code.split(',').join(', ') }}</button>
+          }
+        </div>
+      </div>
+    }
+
+    <ul class="results" role="listbox" [attr.aria-multiselectable]="switchType() === 'raum'" [attr.aria-label]="'Vorschläge'">
+      @for (sg of suggestions(); track sg.code) {
+        @let picked = roomPick().includes(sg.code);
+        <li>
+          <button type="button" role="option" [attr.aria-selected]="picked" (click)="choose(sg)" [class.picked]="picked">
+            @if (sg.type === 'raum') { <span class="box" aria-hidden="true">@if (picked) { <sh-icon name="check" [size]="12" /> }</span> }
+            <strong>{{ sg.code }}</strong>
+            @if (sg.name && sg.name !== sg.code) { <span class="ellipsis" [title]="sg.name">{{ sg.name }}</span> }
+          </button>
+        </li>
+      } @empty {
+        <li class="none">
+          @if (!meta()) { Wird geladen … }
+          @else if (switchQuery()) { Nichts gefunden für „{{ switchQuery() }}“. }
+          @else { Untis liefert für dein Konto keine Liste. Gib das Kürzel ein und drücke Enter. }
+        </li>
+      }
+    </ul>
+
+    <footer>
+      @if (switchType() === 'raum') {
+        <a class="btn ghost" routerLink="/raeume" [queryParams]="{ datum: anchor() }" (click)="switcherOpen.set(false)">Freie Räume finden</a>
+        <span class="spacer"></span>
+        <button type="button" class="btn primary" (click)="showRooms()" [disabled]="!roomPick().length">
+          {{ roomPick().length > 1 ? roomPick().length + ' Räume anzeigen' : 'Raum anzeigen' }}
+        </button>
+      } @else {
+        <button type="button" class="btn ghost" (click)="show(null)">Mein Stundenplan</button>
+      }
+    </footer>
+  </section>
 }

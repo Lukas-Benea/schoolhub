@@ -1,0 +1,268 @@
+<nav class="crumbs" aria-label="Brotkrümel">
+  <a routerLink="/kurse" [queryParams]="course() ? { jahr: course()!.schoolYear } : {}">Kurse</a>
+  @if (course(); as c) {
+    <sh-icon name="right" [size]="14" />
+    @if (activeSection(); as s) {
+      <a [routerLink]="[]" [queryParams]="{ abschnitt: null, inhalt: null }" queryParamsHandling="merge" class="ellipsis" [title]="c.name">{{ c.name }}</a>
+      <sh-icon name="right" [size]="14" />
+      <span class="ellipsis" aria-current="page" [title]="s.title">{{ s.title }}</span>
+    } @else {
+      <span class="ellipsis" aria-current="page" [title]="c.name">{{ c.name }}</span>
+    }
+  }
+</nav>
+
+@if (error() && !course()) {
+  <section class="empty">
+    <h1>{{ notFound() ? 'Diesen Kurs gibt es nicht' : 'Kurs konnte nicht geladen werden' }}</h1>
+    <p>{{ notFound() ? 'Vielleicht wurde er gelöscht, oder du bist nicht eingetragen.' : error() }}</p>
+    <a class="btn" routerLink="/kurse">Zu allen Kursen</a>
+  </section>
+}
+
+@if (course(); as c) {
+  <header class="head">
+    <sh-line [code]="c.subjectCode ?? c.name.slice(0, 3).toUpperCase()" [color]="c.color" size="lg" />
+    <div class="head-text">
+      <h1>{{ c.name }}</h1>
+      <p class="meta">
+        <span>{{ c.teacher }}</span>
+        @if (c.classroom) { <span>{{ c.classroom }}</span> }
+        <span>Schuljahr {{ c.schoolYearLabel }}</span>
+        @if (c.canEdit) { <span>{{ c.students }} Teilnehmende</span> }
+      </p>
+      @if (c.description) { <p class="desc">{{ c.description }}</p> }
+    </div>
+    @if (c.canEdit) {
+      <div class="head-actions">
+        <label class="switch-label">
+          <input type="checkbox" class="switch" [checked]="editMode()" (change)="setEdit($any($event.target).checked)" />
+          Bearbeiten
+        </label>
+      </div>
+    }
+  </header>
+
+  @if (editMode()) {
+    <div class="edit-bar" role="region" aria-label="Kurs bearbeiten">
+      <span><sh-icon name="edit" [size]="16" /> Bearbeiten: Ziehen zum Sortieren, Auge für Entwurf oder Freigabe.</span>
+      <span class="edit-actions">
+        @if (c.classroomId) { <button type="button" class="btn small" (click)="enroll()" [disabled]="busy()">Teilnehmende aktualisieren</button> }
+        <button type="button" class="btn small ghost danger" (click)="deleteCourse()">Kurs löschen</button>
+      </span>
+    </div>
+  }
+
+  @if (error()) {
+    <p class="alert" role="alert">{{ error() }} <button type="button" class="btn small" (click)="error.set(null)">OK</button></p>
+  }
+
+  <div class="layout">
+    <!-- Abschnitts-Navigation: links am Desktop, ausklappbar am Handy -->
+    <aside class="toc" [class.open]="tocOpen()">
+      <button type="button" class="toc-toggle" (click)="tocOpen.set(!tocOpen())" [attr.aria-expanded]="tocOpen()" aria-controls="toc-list">
+        <span>Abschnitte <small>{{ c.sections.length }}</small></span>
+        <sh-icon [name]="tocOpen() ? 'up' : 'down'" [size]="16" />
+      </button>
+      <ol id="toc-list">
+        @for (s of c.sections; track s.id) {
+          <li>
+            <a [routerLink]="[]" [queryParams]="{ abschnitt: s.id, inhalt: null }" queryParamsHandling="merge" (click)="goSection(s)"
+              [class.active]="activeSectionId() === s.id" [class.hidden]="!s.visible" [title]="s.title">
+              <span class="ellipsis">{{ s.title }}</span>
+              @if (!c.canEdit && openCount(s)) { <span class="badge num">{{ openCount(s) }}</span> }
+              @if (!s.visible) { <sh-icon name="eye-off" [size]="14" /> }
+            </a>
+          </li>
+        }
+      </ol>
+    </aside>
+
+    <div class="sections" [class.busy]="busy()" [class.editing]="editMode()">
+      @for (s of c.sections; track s.id; let si = $index; let last = $last) {
+        <section class="section" [id]="'section-' + s.id" [class.draft]="!s.visible" [class.drop]="dropTarget() === 's' + s.id"
+          (dragover)="onDragOver($event, 's' + s.id, 'section')" (drop)="dropSection($event, s)">
+          <header class="section-head" [draggable]="editMode()" (dragstart)="onDragStart($event, { type: 'section', id: s.id })" (dragend)="onDragEnd()">
+            @if (editMode()) { <span class="grip" aria-hidden="true"><sh-icon name="grip" [size]="16" /></span> }
+            @if (renaming() === s.id) {
+              <input class="rename" [(ngModel)]="renameValue" (keydown.enter)="saveRename(s)" (keydown.escape)="renaming.set(null)"
+                (blur)="saveRename(s)" aria-label="Neuer Titel des Abschnitts" maxlength="160" />
+            } @else {
+              <button type="button" class="section-toggle" (click)="toggleSection(s)" [attr.aria-expanded]="isOpen(s)" [attr.aria-controls]="'body-' + s.id">
+                <sh-icon [name]="isOpen(s) ? 'down' : 'right'" [size]="18" />
+                <h2 class="ellipsis" [title]="s.title">{{ s.title }}</h2>
+                <span class="count">{{ visibleCount(s) }}</span>
+                @if (!s.visible) { <span class="tag">Entwurf</span> }
+              </button>
+            }
+            @if (editMode()) {
+              <span class="tools">
+                <button type="button" class="btn ghost icon small" (click)="moveSection(s, -1)" [disabled]="si === 0" aria-label="Abschnitt nach oben"><sh-icon name="up" [size]="16" /></button>
+                <button type="button" class="btn ghost icon small" (click)="moveSection(s, 1)" [disabled]="last" aria-label="Abschnitt nach unten"><sh-icon name="down" [size]="16" /></button>
+                <button type="button" class="btn ghost icon small" (click)="startRename(s)" aria-label="Abschnitt umbenennen"><sh-icon name="edit" [size]="16" /></button>
+                <button type="button" class="btn ghost icon small" (click)="toggleSectionVisible(s)"
+                  [attr.aria-label]="s.visible ? 'Abschnitt als Entwurf markieren' : 'Abschnitt freigeben'" [title]="s.visible ? 'Freigegeben' : 'Entwurf'">
+                  <sh-icon [name]="s.visible ? 'eye' : 'eye-off'" [size]="16" />
+                </button>
+                <button type="button" class="btn ghost icon small danger" (click)="deleteSection(s)" aria-label="Abschnitt löschen"><sh-icon name="trash" [size]="16" /></button>
+              </span>
+            }
+          </header>
+
+          <div class="section-body" [id]="'body-' + s.id" [class.collapsed]="!isOpen(s)">
+            <div class="section-inner">
+              <ul class="items">
+                @for (i of s.items; track i.id; let ii = $index; let lastItem = $last) {
+                  @let open = expandedItem() === i.id;
+                  @let note = releaseNote(i);
+                  <li class="item" [id]="'item-' + i.id" [class]="i.kind" [class.open]="open" [class.unreleased]="!!note"
+                    [class.drop]="dropTarget() === 'i' + i.id" [draggable]="editMode()"
+                    (dragstart)="onDragStart($event, { type: 'item', id: i.id })" (dragend)="onDragEnd()"
+                    (dragover)="onDragOver($event, 'i' + i.id, 'item')" (drop)="dropItem($event, s, i)">
+                    <div class="item-row">
+                      @if (editMode()) { <span class="grip" aria-hidden="true"><sh-icon name="grip" [size]="16" /></span> }
+                      <span class="kind" [attr.aria-hidden]="true"><sh-icon [name]="icon(i)" [size]="18" /></span>
+
+                      @switch (i.kind) {
+                        @case ('LINK') {
+                          <a class="main" [href]="i.url" target="_blank" rel="noopener noreferrer" [title]="i.title">
+                            <strong class="ellipsis">{{ i.title }}</strong>
+                            <small class="ellipsis">{{ host(i.url) }}@if (i.description) {, {{ i.description }}}</small>
+                          </a>
+                        }
+                        @case ('FILE') {
+                          <button type="button" class="main" (click)="download(i)" [title]="i.title">
+                            <strong class="ellipsis">{{ i.title }}</strong>
+                            <small class="ellipsis">{{ fileType(i) }}, {{ size(i.file?.size ?? 0) }}@if (i.file && i.file.name !== i.title) {, {{ i.file.name }}}</small>
+                          </button>
+                        }
+                        @default {
+                          <button type="button" class="main" (click)="toggleItem(i)" [attr.aria-expanded]="open" [title]="i.title">
+                            <strong class="ellipsis">{{ i.title }}</strong>
+                            @if (i.kind === 'ASSIGNMENT') {
+                              <small class="ellipsis" [class.late]="i.state === 'OVERDUE'">
+                                @if (i.dueAt) {
+                                  Fällig {{ due(i.dueAt) }}@if (c.canEdit) {@if (isPast(i.dueAt)) {, Frist vorbei}} @else if (i.state !== 'SUBMITTED' && i.state !== 'LATE') {, {{ rel(i.dueAt) }}}
+                                } @else { Ohne Frist }
+                              </small>
+                            } @else {
+                              <small class="ellipsis">{{ open ? 'Zuklappen' : 'Text anzeigen' }}</small>
+                            }
+                          </button>
+                        }
+                      }
+
+                      <span class="side">
+                        @if (note) { <span class="tag">{{ note }}</span> }
+                        @if (i.kind === 'ASSIGNMENT') {
+                          @if (c.canEdit) {
+                            <button type="button" class="btn small" (click)="openSubmissions(i)">
+                              <span class="num">{{ i.submissionCount }}</span> von <span class="num">{{ c.students }}</span> abgegeben
+                            </button>
+                          } @else if (i.state) {
+                            <span class="state" [class]="i.state"><i aria-hidden="true"></i>{{ stateLabel[i.state] }}</span>
+                          }
+                        }
+                        @if (i.kind === 'FILE') {
+                          <button type="button" class="btn ghost icon small" (click)="download(i)" [attr.aria-label]="i.title + ' herunterladen'"><sh-icon name="download" [size]="16" /></button>
+                        }
+                        @if (editMode()) {
+                          <span class="tools">
+                            <button type="button" class="btn ghost icon small" (click)="moveItem(s, i, -1)" [disabled]="ii === 0" aria-label="Nach oben"><sh-icon name="up" [size]="16" /></button>
+                            <button type="button" class="btn ghost icon small" (click)="moveItem(s, i, 1)" [disabled]="lastItem" aria-label="Nach unten"><sh-icon name="down" [size]="16" /></button>
+                            <button type="button" class="btn ghost icon small" (click)="itemDialog.set({ section: s, item: i })" aria-label="Bearbeiten"><sh-icon name="edit" [size]="16" /></button>
+                            <button type="button" class="btn ghost icon small" (click)="toggleItemVisible(i)" [attr.aria-label]="i.visible ? 'Als Entwurf markieren' : 'Freigeben'">
+                              <sh-icon [name]="i.visible ? 'eye' : 'eye-off'" [size]="16" />
+                            </button>
+                            <button type="button" class="btn ghost icon small danger" (click)="deleteItem(i)" aria-label="Löschen"><sh-icon name="trash" [size]="16" /></button>
+                          </span>
+                        }
+                      </span>
+                    </div>
+
+                    @if (open && (i.kind === 'TEXT' || i.kind === 'ASSIGNMENT')) {
+                      <div class="detail">
+                        @if (i.description) {
+                          <p class="text">@for (p of linkify(i.description); track $index) {@if (p.href) {<a [href]="p.href" target="_blank" rel="noopener noreferrer">{{ p.text }}</a>} @else {<span>{{ p.text }}</span>}}</p>
+                        }
+                        @if (i.kind === 'ASSIGNMENT') {
+                          <dl class="facts">
+                            <div><dt>Fällig</dt><dd>{{ i.dueAt ? due(i.dueAt) : 'ohne Frist' }}</dd></div>
+                            <div><dt>Dateitypen</dt><dd>{{ i.allowedTypes.length ? i.allowedTypes.join(', ') : 'alle' }}</dd></div>
+                            <div><dt>Größe</dt><dd>bis {{ i.maxMb ?? c.maxUploadMb }} MB je Datei</dd></div>
+                          </dl>
+                          @if (!c.canEdit) {
+                            <div class="mine">
+                              <h3>Deine Abgabe</h3>
+                              @if (i.mySubmission; as m) {
+                                <p>Abgegeben am {{ due(m.submittedAt) }}@if (m.status === 'LATE') {, nach der Frist}.</p>
+                                <ul class="own-files">
+                                  @for (f of m.files; track f.id) {
+                                    <li><button type="button" class="file-chip" (click)="downloadOwn(f)" [title]="f.name"><sh-icon name="file" [size]="14" /><span class="ellipsis">{{ f.name }}</span></button></li>
+                                  }
+                                </ul>
+                              } @else {
+                                <p class="muted">Noch nichts abgegeben.</p>
+                              }
+                              <div class="mine-actions">
+                                <button type="button" class="btn primary" (click)="submitFor.set(i)"><sh-icon name="upload" [size]="16" /> {{ i.mySubmission ? 'Neu abgeben' : 'Abgeben' }}</button>
+                                @if (canWithdraw(i)) {
+                                  <button type="button" class="btn ghost" (click)="withdraw(i)">Zurückziehen</button>
+                                }
+                              </div>
+                            </div>
+                          }
+                        }
+                      </div>
+                    }
+                  </li>
+                } @empty {
+                  <li class="none">
+                    @if (editMode()) { Noch keine Inhalte. Füge eine Datei, eine Aufgabe, einen Text oder einen Link hinzu. }
+                    @else { Noch keine Inhalte in diesem Abschnitt. }
+                  </li>
+                }
+                @if (editMode() && drag()?.type === 'item') {
+                  <li class="drop-end" [class.drop]="dropTarget() === 'e' + s.id" (dragover)="onDragOver($event, 'e' + s.id, 'item')"
+                    (drop)="dropItem($event, s, null)">Hier ablegen</li>
+                }
+              </ul>
+              @if (editMode()) {
+                <button type="button" class="add-item" (click)="itemDialog.set({ section: s, item: null })"><sh-icon name="plus" [size]="16" /> Inhalt hinzufügen</button>
+              }
+            </div>
+          </div>
+        </section>
+      } @empty {
+        <p class="none">Dieser Kurs hat noch keine Abschnitte.</p>
+      }
+
+      @if (editMode()) {
+        <form class="new-section" (ngSubmit)="addSection()">
+          <input name="title" [(ngModel)]="newSection" placeholder="Neuer Abschnitt, z. B. Woche 5 oder Kapitel 4" maxlength="160" aria-label="Titel des neuen Abschnitts" />
+          <button type="submit" class="btn" [disabled]="!newSection.trim()"><sh-icon name="plus" [size]="16" /> Abschnitt hinzufügen</button>
+        </form>
+      }
+    </div>
+  </div>
+
+  @if (submitFor(); as i) {
+    <sh-submit-dialog [courseId]="c.id" [item]="i" [maxUploadMb]="c.maxUploadMb" (closed)="submitFor.set(null)" (submitted)="onSubmitted($event)" />
+  }
+  @if (itemDialog(); as d) {
+    <sh-item-dialog [courseId]="c.id" [sectionId]="d.section.id" [sectionTitle]="d.section.title" [item]="d.item" [maxUploadMb]="c.maxUploadMb"
+      (closed)="itemDialog.set(null)" (saved)="onItemSaved($event)" />
+  }
+  @if (submissionsItem(); as itemId) {
+    @if (c.canEdit) {
+      <sh-submissions-dialog [courseId]="c.id" [itemId]="itemId" (closed)="closeSubmissions()" />
+    }
+  }
+} @else if (!error()) {
+  <div class="skeleton" style="height: 96px; margin-bottom: 1.5rem"></div>
+  <div class="skeleton" style="height: 320px"></div>
+}
+
+@if (flash()) {
+  <div class="toast" role="status">{{ flash() }}</div>
+}

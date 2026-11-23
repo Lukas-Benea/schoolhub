@@ -18,7 +18,7 @@ import org.jboss.resteasy.reactive.multipart.FileUpload;
 public class FileService {
 
     @Inject
-    FileStorage storage;
+    BlobStore storage;
     @Inject
     TransactionSynchronizationRegistry tx;
 

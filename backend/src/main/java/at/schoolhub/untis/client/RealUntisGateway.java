@@ -75,6 +75,22 @@ public class RealUntisGateway implements UntisGateway {
         });
     }
 
+    @Override
+    public List<UntisPeriod> elementTimetable(UntisLogin login, int elementType, String name, LocalDate from, LocalDate to) {
+        return withSession(login, (client, session) -> {
+            List<Element> candidates = switch (elementType) {
+                case ELEMENT_KLASSE -> client.getKlassen();
+                case ELEMENT_TEACHER -> client.getTeachers();
+                case ELEMENT_ROOM -> client.getRooms();
+                default -> throw new IllegalArgumentException("Unbekannter Elementtyp " + elementType);
+            };
+            Element el = candidates.stream().filter(e -> e.name().equalsIgnoreCase(name)).findFirst()
+                    .orElseThrow(() -> new at.schoolhub.untis.UntisException(at.schoolhub.untis.UntisException.Kind.PROTOCOL, null,
+                            "„" + name + "“ gibt es in Untis nicht."));
+            return client.getTimetable(el.id(), elementType, from, to);
+        });
+    }
+
     /** Raumpläne aller Räume eines Tages (eine Sitzung). Braucht in Untis das Recht, Raumpläne zu sehen. */
     @Override
     public java.util.Map<String, List<java.time.LocalTime>> roomUsage(UntisLogin login, LocalDate date) {

@@ -91,6 +91,57 @@ public class TimetableService {
                 untis.get().sourceName());
     }
 
+    /**
+     * Fremder Stundenplan: Klasse ("klasse"), Lehrkraft ("lehrer") oder Raum ("raum"). Ohne Notizen und Klassentermine –
+     * die gehören zum eigenen Plan –, aber mit den eigenen Fachfarben. Je Woche und Element 15 Minuten im Cache.
+     */
+    public TimetableResponse element(Long userId, String type, String name, LocalDate from, LocalDate to) {
+        int elementType = switch (type == null ? "" : type) {
+            case "klasse" -> at.schoolhub.untis.UntisGateway.ELEMENT_KLASSE;
+            case "lehrer" -> at.schoolhub.untis.UntisGateway.ELEMENT_TEACHER;
+            case "raum" -> at.schoolhub.untis.UntisGateway.ELEMENT_ROOM;
+            default -> throw ApiException.badRequest("TYPE", "Typ muss klasse, lehrer oder raum sein.");
+        };
+        String code = name == null ? "" : name.strip();
+        if (!code.matches("^[\\p{L}\\p{N} ._/-]{1,40}$")) throw ApiException.badRequest("NAME", "Ungültiges Kürzel.");
+        if (to.isBefore(from) || ChronoUnit.DAYS.between(from, to) > MAX_RANGE_DAYS) {
+            throw ApiException.badRequest("RANGE", "Zeitraum ungültig (höchstens " + MAX_RANGE_DAYS + " Tage).");
+        }
+        UntisLogin login = credentials.load(userId);
+        MasterData master = masterData(userId, login).value();
+        List<UntisPeriod> periods = new ArrayList<>();
+        Instant oldest = null;
+        boolean stale = false;
+        try {
+            for (LocalDate monday = mondayOf(from); !monday.isAfter(to); monday = monday.plusWeeks(1)) {
+                LocalDate m = monday;
+                String key = "el:" + type + ":" + code.toUpperCase(java.util.Locale.ROOT) + ":" + monday;
+                Cached<List<UntisPeriod>> week = cache.get(userId, key, cache.timetableTtl(), PERIODS,
+                        () -> untis.get().elementTimetable(login, elementType, code, m, m.plusDays(6)));
+                periods.addAll(week.value());
+                stale |= week.stale();
+                oldest = oldest == null || week.fetchedAt().isBefore(oldest) ? week.fetchedAt() : oldest;
+            }
+        } catch (at.schoolhub.untis.UntisException e) {
+            if (e.kind() == at.schoolhub.untis.UntisException.Kind.NO_RIGHT) {
+                throw new ApiException(jakarta.ws.rs.core.Response.Status.FORBIDDEN, "NO_RIGHT",
+                        "Dein Untis-Konto darf diesen Stundenplan nicht sehen.");
+            }
+            if (e.kind() == at.schoolhub.untis.UntisException.Kind.PROTOCOL) throw ApiException.notFound(e.getMessage());
+            throw e;
+        }
+        Map<String, String> custom = QuarkusTransaction.requiringNew().call(() -> SubjectStyle.colorsOf(userId));
+        List<Lesson> lessons = periods.stream()
+                .filter(p -> !p.date().isBefore(from) && !p.date().isAfter(to))
+                .map(p -> TimetableMapper.toLesson(p, master.timegrid()))
+                .map(l -> l.withPersonal(colorFor(l.subject().code(), custom, master), null))
+                .sorted(Comparator.comparing(Lesson::date).thenComparing(Lesson::start).thenComparing(l -> l.subject().code()))
+                .toList();
+        Instant fetched = oldest != null ? oldest : time.now();
+        return new TimetableResponse(from, to, lessons, fetched, fetched.plus(cache.timetableTtl()), stale,
+                untis.get().sourceName());
+    }
+
     /** "Aktualisieren"-Knopf: lädt neu, aber nie öfter als alle 15 Minuten. */
     public RefreshResponse refresh(Long userId, LocalDate anyDayOfWeek) {
         LocalDate monday = mondayOf(anyDayOfWeek);

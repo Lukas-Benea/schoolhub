@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
 import { Api } from '../../core/api.service';
-import { Lesson, MetaUnit, TimetableMeta, TimetableResponse } from '../../core/api.types';
+import { CourseUpcoming, Lesson, MetaUnit, TimetableElementType, TimetableMeta, TimetableResponse } from '../../core/api.types';
 import { addDays, fmt, hm, isoWeek, mondayOf, parseIso, todayIso } from '../../core/dates';
 import { errorMessage } from '../../core/errors';
 import { Icon } from '../../shared/icon';
@@ -25,16 +27,32 @@ interface DayColumn {
   isToday: boolean;
   placed: Placed[];
   extra: Lesson[]; // Stunden außerhalb des Zeitrasters
+  covered: Set<number>; // belegte Zeilen (für freie Stunden im Raumplan)
 }
 
 const SETTINGS_KEY = 'schoolhub.timetable';
+const RECENT_KEY = 'schoolhub.timetable.recent';
+
+/** Welcher Plan gezeigt wird: der eigene (null) oder Klasse, Lehrkraft, Raum(e). */
+export interface PlanSource {
+  type: TimetableElementType;
+  names: string[];
+}
+
+interface Suggestion {
+  type: TimetableElementType;
+  code: string;
+  name: string;
+}
+
+export const TYPE_LABEL: Record<TimetableElementType, string> = { klasse: 'Klasse', lehrer: 'Lehrkraft', raum: 'Raum' };
 
 @Component({
   selector: 'sh-timetable',
-  imports: [Icon, LessonSheet],
+  imports: [Icon, LessonSheet, FormsModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './timetable.html',
-  styleUrl: './timetable.scss',
+  styleUrls: ['./timetable.scss', './toolbar.scss'],
 })
 export class TimetablePage {
   private readonly api = inject(Api);
@@ -43,6 +61,9 @@ export class TimetablePage {
   /** Query-Parameter: ?datum=2026-11-23&stunde=<key> */
   readonly datum = input<string>();
   readonly stunde = input<string>();
+  /** ?typ=klasse|lehrer|raum&name=4AHITM (Räume auch mehrere: name=LAB1,LAB2) */
+  readonly typ = input<string>();
+  readonly name = input<string>();
 
   protected readonly anchor = signal(defaultAnchor());
   protected readonly view = signal<View>('WEEK');
@@ -54,6 +75,54 @@ export class TimetablePage {
   protected readonly toast = signal<string | null>(null);
   protected readonly selectedKey = signal<string | null>(null);
   protected readonly narrow = signal(false);
+  protected readonly switcherOpen = signal(false);
+  protected readonly switchType = signal<TimetableElementType>('klasse');
+  protected readonly switchQuery = signal('');
+  protected readonly roomPick = signal<string[]>([]);
+  protected readonly recent = signal<Suggestion[]>(readRecent());
+  protected readonly courseDue = signal<CourseUpcoming[]>([]);
+  protected readonly typeLabel = TYPE_LABEL;
+
+  protected readonly source = computed<PlanSource | null>(() => {
+    const t = this.typ();
+    const names = (this.name() ?? '').split(',').map((n) => n.trim()).filter(Boolean).slice(0, 6);
+    if ((t === 'klasse' || t === 'lehrer' || t === 'raum') && names.length) return { type: t, names };
+    return null;
+  });
+
+  protected readonly singleRoom = computed(() => {
+    const s = this.source();
+    return s?.type === 'raum' && s.names.length === 1;
+  });
+
+  /** Name des gezeigten Plans; die Art (Klasse, Raum …) steht klein darüber. */
+  protected readonly sourceLabel = computed(() => {
+    const s = this.source();
+    if (!s) return 'Mein Stundenplan';
+    if (s.type === 'lehrer') {
+      const t = this.meta()?.teachers.find((x) => x.code.toUpperCase() === s.names[0].toUpperCase());
+      return t && t.name !== t.code ? `${t.name} (${t.code})` : s.names[0];
+    }
+    return s.names.join(', ');
+  });
+
+  protected readonly sourceKind = computed(() => {
+    const s = this.source();
+    if (!s) return 'Ansicht';
+    return s.type === 'raum' && s.names.length > 1 ? 'Räume' : TYPE_LABEL[s.type];
+  });
+
+  protected readonly suggestions = computed<Suggestion[]>(() => {
+    const m = this.meta();
+    if (!m) return [];
+    const type = this.switchType();
+    const list = type === 'klasse' ? m.klassen : type === 'lehrer' ? m.teachers : m.rooms;
+    const q = this.switchQuery().trim().toLowerCase();
+    return list
+      .filter((e) => !q || e.code.toLowerCase().includes(q) || (e.name ?? '').toLowerCase().includes(q))
+      .slice(0, 40)
+      .map((e) => ({ type, code: e.code, name: e.name }));
+  });
 
   protected readonly hm = hm;
   protected readonly today = todayIso();
@@ -88,11 +157,18 @@ export class TimetablePage {
     return this.days().map((date) => {
       const ofDay = lessons.filter((l) => l.date === date);
       const inGrid = ofDay.filter((l) => l.unit !== null);
+      const placed = placeLessons(inGrid, grid);
+      const covered = new Set<number>();
+      for (const p of placed) {
+        if (p.lessons.every((l) => l.status === 'CANCELLED')) continue;
+        for (let r = p.row; r < p.row + p.span; r++) covered.add(r);
+      }
       return {
         date,
         isToday: date === today,
-        placed: placeLessons(inGrid, grid),
+        placed,
         extra: ofDay.filter((l) => l.unit === null),
+        covered,
       };
     });
   });
@@ -139,8 +215,12 @@ export class TimetablePage {
     effect(() => {
       const monday = this.monday();
       const weekend = this.showWeekend();
-      untracked(() => this.load(monday, weekend));
+      const source = this.source();
+      untracked(() => this.load(monday, weekend, false, source));
     });
+
+    // Fällige Kurs-Aufgaben für das Stunden-Detail
+    this.api.courseUpcoming(20).subscribe({ next: (u) => this.courseDue.set(u), error: () => undefined });
 
     // Am Wochenende auf dem Handy: nächsten Schultag zeigen
     effect(() => {
@@ -196,7 +276,7 @@ export class TimetablePage {
     this.api.refresh(this.anchor()).subscribe({
       next: (r) => {
         this.flash(r.message);
-        if (r.refreshed) this.load(this.monday(), this.showWeekend(), true);
+        if (r.refreshed) this.load(this.monday(), this.showWeekend(), true, this.source());
       },
       error: (e) => this.flash(errorMessage(e)),
     });
@@ -237,23 +317,130 @@ export class TimetablePage {
     return p.lessons[p.lessons.length - 1].end;
   }
 
-  private load(monday: string, weekend: boolean, force = false): void {
-    const key = `${monday}|${weekend}`;
+  private load(monday: string, weekend: boolean, force = false, source: PlanSource | null = null): void {
+    const key = `${monday}|${weekend}|${source ? source.type + ':' + source.names.join(',') : 'me'}`;
     if (!force && key === this.loadedWeek) return;
     this.loadedWeek = key;
     this.loading.set(true);
     this.error.set(null);
-    this.api.timetable(monday, addDays(monday, 6)).subscribe({
-      next: (r) => {
-        this.data.set(r);
+    const to = addDays(monday, 6);
+    const req = source
+      ? forkJoin(source.names.map((n) => this.api.elementTimetable(source.type, n, monday, to)))
+      : forkJoin([this.api.timetable(monday, to)]);
+    req.subscribe({
+      next: (list) => {
+        if (key !== this.loadedWeek) return; // inzwischen gewechselt
+        const seen = new Set<string>();
+        const lessons = list.flatMap((r) => r.lessons).filter((l) => {
+          const id = l.key + '|' + l.rooms.map((r) => r.code).join();
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        });
+        this.data.set({ ...list[0], lessons, stale: list.some((r) => r.stale) });
         this.loading.set(false);
       },
       error: (e) => {
         this.loading.set(false);
         this.loadedWeek = null;
+        this.data.set(null);
         this.error.set(errorMessage(e));
       },
     });
+  }
+
+  // ── Stundenplan wechseln ──────────────────────────────────
+
+  protected openSwitcher(): void {
+    const s = this.source();
+    this.switchType.set(s?.type ?? 'klasse');
+    this.roomPick.set(s?.type === 'raum' ? [...s.names] : []);
+    this.switchQuery.set('');
+    this.switcherOpen.set(true);
+    setTimeout(() => document.getElementById('switch-search')?.focus(), 30);
+  }
+
+  protected choose(sg: Suggestion): void {
+    if (sg.type === 'raum') {
+      this.roomPick.update((r) => (r.includes(sg.code) ? r.filter((x) => x !== sg.code) : [...r, sg.code].slice(0, 6)));
+      return;
+    }
+    this.show({ type: sg.type, names: [sg.code] });
+  }
+
+  protected showRooms(): void {
+    if (this.roomPick().length) this.show({ type: 'raum', names: this.roomPick() });
+  }
+
+  protected show(src: PlanSource | null): void {
+    this.switcherOpen.set(false);
+    if (src) this.remember(src);
+    void this.router.navigate([], {
+      queryParams: { typ: src?.type ?? null, name: src ? src.names.join(',') : null, stunde: null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  protected showRecent(r: Suggestion): void {
+    this.show({ type: r.type, names: r.code.split(',') });
+  }
+
+  private remember(src: PlanSource): void {
+    const entry: Suggestion = { type: src.type, code: src.names.join(','), name: '' };
+    const list = [entry, ...this.recent().filter((r) => !(r.type === entry.type && r.code === entry.code))].slice(0, 6);
+    this.recent.set(list);
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+    } catch {
+      /* ignorieren */
+    }
+  }
+
+  protected onSwitchKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape') this.switcherOpen.set(false);
+    if (e.key === 'Enter') {
+      const first = this.suggestions()[0];
+      if (first) {
+        e.preventDefault();
+        if (first.type === 'raum') {
+          this.choose(first);
+          this.showRooms();
+        } else {
+          this.choose(first);
+        }
+      }
+    }
+  }
+
+  protected setDate(d: string): void {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) this.anchor.set(d);
+  }
+
+  /** Zweite Zeile im Block: was im jeweiligen Plan am meisten hilft. */
+  protected line2(l: Lesson): string {
+    const s = this.source();
+    if (s?.type === 'raum') return l.klassen.join(', ') || '–';
+    if (s?.type === 'lehrer') return l.klassen.join(', ') || roomLine(l);
+    return roomLine(l);
+  }
+
+  protected line3(l: Lesson): string {
+    const s = this.source();
+    if (s?.type === 'raum') return (s.names.length > 1 ? l.rooms.map((r) => r.code).join(', ') + ', ' : '') + teacherLine(l);
+    if (s?.type === 'lehrer') return roomLine(l);
+    return teacherLine(l);
+  }
+
+  protected isRoomCell(c: DayColumn, row: number): boolean {
+    return this.singleRoom() && !c.covered.has(row);
+  }
+
+  /** Fällige Kurs-Aufgaben im Fach der Stunde, ab dem Tag der Stunde für eine Woche. */
+  protected dueFor(l: Lesson): CourseUpcoming[] {
+    const start = new Date(l.date + 'T00:00').getTime();
+    const end = start + 8 * 86_400_000;
+    return this.courseDue().filter((a) => a.subjectCode === l.subject.code
+      && new Date(a.dueAt).getTime() >= start && new Date(a.dueAt).getTime() < end);
   }
 
   private flash(msg: string): void {
@@ -280,6 +467,16 @@ export class TimetablePage {
     } catch {
       /* ignorieren */
     }
+  }
+}
+
+function readRecent(): Suggestion[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY);
+    const list = raw ? (JSON.parse(raw) as Suggestion[]) : [];
+    return Array.isArray(list) ? list.filter((r) => r && r.type && r.code).slice(0, 6) : [];
+  } catch {
+    return [];
   }
 }
 

@@ -67,6 +67,7 @@ export class CommandPalette {
       ...(this.auth.user()?.role === 'SCHUELER'
         ? [{ id: 'p-abw', group: 'Seiten', icon: 'clipboard', title: 'Abwesenheiten', detail: 'Fehlzeiten und Entschuldigungen', run: go('/abwesenheiten') }]
         : []),
+      { id: 'p-kurse', group: 'Seiten', icon: 'courses', title: 'Kurse', detail: 'Unterlagen, Aufgaben und Abgaben', run: go('/kurse') },
       { id: 'p-klassen', group: 'Seiten', icon: 'users', title: 'Klassen', detail: 'Ankündigungen, Dateien, Mitglieder', run: go('/klassen') },
       ...(this.auth.isAdmin() ? [] : [{ id: 'p-chats', group: 'Seiten', icon: 'message', title: 'Chats', detail: 'Klassenchat und Einzelchats', run: go('/chats') }]),
       ...(this.auth.isAdmin() ? [] : [

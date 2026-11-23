@@ -132,6 +132,46 @@ public class MockUntisGateway implements UntisGateway {
                 reason, text, excused, status);
     }
 
+    /** Plan einer Klasse, Lehrkraft oder eines Raums – zusammengesetzt aus den Plänen aller Demo-Klassen. */
+    @Override
+    public List<UntisPeriod> elementTimetable(UntisLogin login, int elementType, String name, LocalDate from, LocalDate to) {
+        authenticate(login);
+        String n = name == null ? "" : name.strip();
+        List<UntisPeriod> result = new ArrayList<>();
+        switch (elementType) {
+            case ELEMENT_KLASSE -> {
+                Element k = MockSchool.KLASSEN.stream().filter(e -> e.name().equalsIgnoreCase(n)).findFirst()
+                        .orElseThrow(() -> unknown(n));
+                result.addAll(classTimetable(k.name(), from, to));
+            }
+            case ELEMENT_TEACHER -> {
+                Element t = MockSchool.TEACHERS.stream().filter(e -> e.name().equalsIgnoreCase(n)).findFirst()
+                        .orElseThrow(() -> unknown(n));
+                for (Element k : MockSchool.KLASSEN) {
+                    for (UntisPeriod p : classTimetable(k.name(), from, to)) {
+                        if (p.teachers().stream().anyMatch(r -> r.name().equals(t.name()) || t.name().equals(r.orgName()))) result.add(p);
+                    }
+                }
+            }
+            case ELEMENT_ROOM -> {
+                Element r = MockSchool.ROOMS.stream().filter(e -> e.name().equalsIgnoreCase(n)).findFirst()
+                        .orElseThrow(() -> unknown(n));
+                for (Element k : MockSchool.KLASSEN) {
+                    for (UntisPeriod p : classTimetable(k.name(), from, to)) {
+                        if (p.rooms().stream().anyMatch(x -> x.name().equals(r.name()))) result.add(p);
+                    }
+                }
+            }
+            default -> throw new IllegalArgumentException("Unbekannter Elementtyp " + elementType);
+        }
+        result.sort(Comparator.comparing(UntisPeriod::date).thenComparing(UntisPeriod::start));
+        return result;
+    }
+
+    private static UntisException unknown(String name) {
+        return new UntisException(Kind.PROTOCOL, null, "„" + name + "“ gibt es in Untis nicht.");
+    }
+
     /** Belegung aus den Stundenplänen aller Demo-Klassen (Raumänderungen und Entfall berücksichtigt). */
     @Override
     public java.util.Map<String, List<java.time.LocalTime>> roomUsage(UntisLogin login, LocalDate date) {

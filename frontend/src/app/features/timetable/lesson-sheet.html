@@ -65,6 +65,19 @@
     }
   </dl>
 
+  @if (due().length) {
+    <section class="block">
+      <h3><sh-icon name="upload" [size]="18" /> Abgaben in {{ lesson().subject.code }}</h3>
+      <ul class="due-list">
+        @for (a of due(); track a.itemId) {
+          <li><a [routerLink]="['/kurse', a.courseId]" [queryParams]="{ inhalt: a.itemId }">
+            <strong>{{ a.title }}</strong><small>{{ a.courseName }}, fällig {{ dueLabel(a.dueAt) }}</small></a></li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (!foreign()) {
   <section class="block">
     <h3><sh-icon name="note" [size]="18" /> Notiz zu dieser Stunde</h3>
     <div class="field">
@@ -80,6 +93,7 @@
       </span>
     </div>
   </section>
+  }
 
   <section class="block">
     <h3><sh-icon name="palette" [size]="18" /> Farbe für {{ lesson().subject.code }}</h3>
