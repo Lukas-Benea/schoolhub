@@ -88,6 +88,12 @@ public class UntisCache {
                         .setParameter("u", userId).setParameter("k", key).executeUpdate());
     }
 
+    public void evictMoodle(Long userId) {
+        QuarkusTransaction.requiringNew().run(() ->
+                em.createQuery("delete from UntisCacheEntry e where e.userId = :u and e.cacheKey like 'moodle:%'")
+                        .setParameter("u", userId).executeUpdate());
+    }
+
     public void evictUser(Long userId) {
         QuarkusTransaction.requiringNew().run(() ->
                 em.createQuery("delete from UntisCacheEntry e where e.userId = :u").setParameter("u", userId).executeUpdate());

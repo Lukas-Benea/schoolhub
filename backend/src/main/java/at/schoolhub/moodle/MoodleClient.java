@@ -87,9 +87,129 @@ public class MoodleClient {
         JsonNode r = call(token, "core_enrol_get_users_courses", Map.of("userid", String.valueOf(userId)));
         List<Course> out = new ArrayList<>();
         for (JsonNode c : r) {
-            out.add(new Course(c.path("id").asLong(), c.path("shortname").asText(""), c.path("fullname").asText("")));
+            out.add(new Course(c.path("id").asLong(), c.path("shortname").asText(""), c.path("fullname").asText(""),
+                    epoch(c.path("startdate").asLong()), epoch(c.path("enddate").asLong()), c.path("summary").asText(null),
+                    List.of()));
         }
         return out;
+    }
+
+    /** Lehrkräfte ("Kontakte") je Kurs. Fehlt das Recht, bleibt die Liste leer. */
+    public Map<Long, List<String>> contacts(String token, List<Long> courseIds) {
+        Map<Long, List<String>> out = new java.util.HashMap<>();
+        if (courseIds.isEmpty()) return out;
+        JsonNode r = call(token, "core_course_get_courses_by_field", Map.of("field", "ids",
+                "value", courseIds.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","))));
+        for (JsonNode c : r.path("courses")) {
+            List<String> names = new ArrayList<>();
+            for (JsonNode t : c.path("contacts")) names.add(t.path("fullname").asText(""));
+            out.put(c.path("id").asLong(), names);
+        }
+        return out;
+    }
+
+    /** Abschnitte und Inhalte eines Kurses. */
+    public List<MoodleModels.Section> contents(String token, long courseId) {
+        JsonNode r = call(token, "core_course_get_contents", Map.of("courseid", String.valueOf(courseId)));
+        List<MoodleModels.Section> out = new ArrayList<>();
+        for (JsonNode sec : r) {
+            List<MoodleModels.Module> modules = new ArrayList<>();
+            for (JsonNode m : sec.path("modules")) {
+                List<MoodleModels.ModuleFile> files = new ArrayList<>();
+                String external = null;
+                for (JsonNode f : m.path("contents")) {
+                    String type = f.path("type").asText("");
+                    if ("url".equals(type)) {
+                        external = f.path("fileurl").asText(null);
+                    } else if ("file".equals(type)) {
+                        files.add(new MoodleModels.ModuleFile(f.path("filename").asText(""), f.path("filepath").asText("/"),
+                                f.path("fileurl").asText(""), f.path("filesize").asLong(), f.path("mimetype").asText(null),
+                                epoch(f.path("timemodified").asLong())));
+                    }
+                }
+                modules.add(new MoodleModels.Module(m.path("id").asLong(), m.path("instance").asLong(), m.path("modname").asText(""),
+                        m.path("name").asText(""), m.path("url").asText(null), m.path("description").asText(null),
+                        m.path("uservisible").asBoolean(true) && m.path("visible").asInt(1) == 1, files, external,
+                        m.path("completion").asInt() > 0 && m.path("completiondata").hasNonNull("state")
+                                ? m.path("completiondata").path("state").asInt() : null));
+            }
+            out.add(new MoodleModels.Section(sec.path("id").asLong(), sec.path("section").asInt(), sec.path("name").asText(""),
+                    sec.path("visible").asInt(1) == 1, sec.path("summary").asText(null), modules));
+        }
+        return out;
+    }
+
+    public String pageContent(String token, long courseId, long cmid) {
+        JsonNode r = call(token, "mod_page_get_pages_by_courses", Map.of("courseids[0]", String.valueOf(courseId)));
+        for (JsonNode p : r.path("pages")) {
+            if (p.path("coursemodule").asLong() == cmid) return p.path("content").asText(null);
+        }
+        return null;
+    }
+
+    public List<MoodleModels.ForumDiscussion> discussions(String token, long forumId) {
+        JsonNode r = call(token, "mod_forum_get_forum_discussions", Map.of("forumid", String.valueOf(forumId),
+                "perpage", "50", "page", "0"));
+        List<MoodleModels.ForumDiscussion> out = new ArrayList<>();
+        for (JsonNode d : r.path("discussions")) {
+            out.add(new MoodleModels.ForumDiscussion(d.path("discussion").asLong(d.path("id").asLong()), d.path("name").asText(d.path("subject").asText("")),
+                    d.path("userfullname").asText(""), epoch(d.path("created").asLong()), epoch(d.path("timemodified").asLong()),
+                    d.path("numreplies").asInt(), d.path("message").asText(null), d.path("pinned").asBoolean(false)));
+        }
+        return out;
+    }
+
+    public List<MoodleModels.ForumPost> posts(String token, long discussionId) {
+        JsonNode r = call(token, "mod_forum_get_discussion_posts", Map.of("discussionid", String.valueOf(discussionId)));
+        List<MoodleModels.ForumPost> out = new ArrayList<>();
+        for (JsonNode p : r.path("posts")) {
+            out.add(new MoodleModels.ForumPost(p.path("id").asLong(), p.path("parentid").asLong(), p.path("subject").asText(""),
+                    p.path("author").path("fullname").asText(""), epoch(p.path("timecreated").asLong()), p.path("message").asText(null)));
+        }
+        out.sort(java.util.Comparator.comparing(MoodleModels.ForumPost::created, java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())));
+        return out;
+    }
+
+    /**
+     * Lädt eine Datei mit dem Token. Nur Adressen auf derselben Moodle-Seite – sonst würde der Token an fremde Server gehen.
+     */
+    public MoodleModels.Download download(String token, MoodleModels.ModuleFile file, long maxBytes) {
+        URI uri;
+        try {
+            uri = URI.create(file.fileUrl());
+        } catch (IllegalArgumentException e) {
+            throw new MoodleException(Kind.PROTOCOL, "Ungültige Dateiadresse.");
+        }
+        URI base = URI.create(baseUrl);
+        if (!"https".equals(uri.getScheme()) && !"http".equals(uri.getScheme())
+                || !java.util.Objects.equals(uri.getHost(), base.getHost()) || uri.getPort() != base.getPort()
+                || !uri.getPath().contains("pluginfile.php")) {
+            throw new MoodleException(Kind.PROTOCOL, "Diese Datei liegt nicht auf deiner Moodle-Seite.");
+        }
+        String path = uri.getRawPath().replace("/webservice/pluginfile.php", "/pluginfile.php").replace("/pluginfile.php", "/webservice/pluginfile.php");
+        String query = (uri.getRawQuery() == null ? "" : uri.getRawQuery().replaceAll("(^|&)token=[^&]*", "") + "&")
+                + "token=" + URLEncoder.encode(token, StandardCharsets.UTF_8);
+        URI target = URI.create(uri.getScheme() + "://" + uri.getRawAuthority() + path + "?" + query.replaceFirst("^&", ""));
+        HttpRequest req = HttpRequest.newBuilder(target).timeout(Duration.ofSeconds(60)).GET().build();
+        try {
+            HttpResponse<java.io.InputStream> res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
+            try (java.io.InputStream in = res.body()) {
+                if (res.statusCode() >= 400) throw new MoodleException(Kind.UNAVAILABLE, "Moodle antwortet mit HTTP " + res.statusCode());
+                String type = res.headers().firstValue("Content-Type").orElse("application/octet-stream");
+                if (type.startsWith("application/json")) {
+                    JsonNode err = json.readTree(in);
+                    throw MoodleException.fromError(err.path("errorcode").asText(null), err.path("error").asText(null));
+                }
+                byte[] content = in.readNBytes((int) Math.min(maxBytes + 1, Integer.MAX_VALUE - 8));
+                if (content.length > maxBytes) throw new MoodleException(Kind.PROTOCOL, "Die Datei ist zu groß zum Weiterleiten.");
+                return new MoodleModels.Download(file.name(), file.mimeType() != null ? file.mimeType() : type.split(";")[0], content);
+            }
+        } catch (IOException e) {
+            throw new MoodleException(Kind.UNAVAILABLE, "Moodle ist nicht erreichbar.", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new MoodleException(Kind.UNAVAILABLE, "Abfrage unterbrochen", e);
+        }
     }
 
     public List<Assignment> assignments(String token, List<Long> courseIds) {

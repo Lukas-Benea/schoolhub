@@ -6,8 +6,8 @@ import { CourseDetail, CourseItem, CourseItemInput, CourseItemKind } from '../..
 import { errorMessage } from '../../core/errors';
 import { Icon } from '../../shared/icon';
 
-export const KIND_LABEL: Record<CourseItemKind, string> = { FILE: 'Datei', ASSIGNMENT: 'Aufgabe', TEXT: 'Text', LINK: 'Link' };
-export const KIND_ICON: Record<CourseItemKind, string> = { FILE: 'file', ASSIGNMENT: 'upload', TEXT: 'note', LINK: 'link' };
+export const KIND_LABEL: Record<CourseItemKind, string> = { FILE: 'Datei', ASSIGNMENT: 'Aufgabe', TEXT: 'Text', LINK: 'Link', ANNOUNCEMENT: 'Ankündigung' };
+export const KIND_ICON: Record<CourseItemKind, string> = { FILE: 'file', ASSIGNMENT: 'upload', TEXT: 'note', LINK: 'link', ANNOUNCEMENT: 'message' };
 
 type Release = 'NOW' | 'DRAFT' | 'LATER';
 
@@ -66,7 +66,7 @@ export function fromLocalInput(v: string): string | null {
         </div>
       }
 
-      @if (kind() === 'TEXT' || kind() === 'ASSIGNMENT' || kind() === 'LINK') {
+      @if (kind() === 'ANNOUNCEMENT' || kind() === 'TEXT' || kind() === 'ASSIGNMENT' || kind() === 'LINK') {
         <div class="field">
           <label for="i-desc">{{ kind() === 'ASSIGNMENT' ? 'Aufgabenstellung' : kind() === 'LINK' ? 'Beschreibung (optional)' : 'Text' }}</label>
           <textarea id="i-desc" name="desc" [(ngModel)]="form.description" rows="5" maxlength="8000"></textarea>
@@ -121,7 +121,7 @@ export class ItemDialog implements OnInit {
 
   protected readonly KIND_LABEL = KIND_LABEL;
   protected readonly KIND_ICON = KIND_ICON;
-  protected readonly kinds: CourseItemKind[] = ['FILE', 'ASSIGNMENT', 'TEXT', 'LINK'];
+  protected readonly kinds: CourseItemKind[] = ['FILE', 'ASSIGNMENT', 'TEXT', 'LINK', 'ANNOUNCEMENT'];
   protected readonly kind = signal<CourseItemKind>('FILE');
   protected readonly file = signal<File | null>(null);
   protected readonly busy = signal(false);
@@ -145,7 +145,7 @@ export class ItemDialog implements OnInit {
     const body: CourseItemInput = {
       kind: this.kind(),
       title: f.title.trim() || undefined,
-      description: f.description.trim() || null,
+      description: f.description.trim(),
       url: this.kind() === 'LINK' ? f.url.trim() : null,
       visible: this.release !== 'DRAFT',
       visibleFrom: this.release === 'LATER' ? fromLocalInput(f.visibleFrom) : null,
@@ -176,7 +176,7 @@ export class ItemDialog implements OnInit {
         this.error.set('Bitte eine Datei auswählen.');
         return;
       }
-      this.api.addCourseFile(this.courseId(), this.sectionId(), file, body.title ?? null, body.visible!).subscribe({
+      this.api.addCourseFile(this.courseId(), this.sectionId(), file, body.title ?? null, body.visible!, body.visibleFrom ?? null).subscribe({
         next: (ev) => {
           if (ev.type === HttpEventType.Response && ev.body) this.saved.emit(ev.body);
         },

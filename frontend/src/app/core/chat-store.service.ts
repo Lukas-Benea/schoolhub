@@ -1,4 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { errorMessage } from './errors';
 import { Api } from './api.service';
 import { ChatSummary } from './api.types';
 import { AuthService } from './auth.service';
@@ -11,13 +13,17 @@ export class ChatStore {
   private readonly auth = inject(AuthService);
   private readonly realtime = inject(RealtimeService);
 
+  private request?: Subscription;
+  readonly error = signal('');
   readonly list = signal<ChatSummary[] | null>(null);
   /** Gerade geöffneter Chat – dort zählen neue Nachrichten nicht als ungelesen. */
   readonly activeChatId = signal<number | null>(null);
   readonly unread = computed(() => (this.list() ?? []).reduce((n, c) => n + c.unreadCount, 0));
 
   constructor() {
-    this.auth.onLogout.push(() => this.list.set(null));
+    this.auth.onLogout.push(() => {
+      this.request?.unsubscribe(); this.list.set(null); this.error.set(''); this.activeChatId.set(null);
+    });
     this.realtime.reconnected.subscribe(() => this.refresh());
     this.realtime.events.subscribe((e) => {
       const me = this.auth.user()?.id;
@@ -55,7 +61,11 @@ export class ChatStore {
   }
 
   refresh(): void {
-    this.api.chats().subscribe({ next: (l) => this.list.set(l), error: () => undefined });
+    this.request?.unsubscribe();
+    this.request = this.api.chats().subscribe({
+      next: rows => { this.list.set(rows); this.error.set(''); },
+      error: e => this.error.set(errorMessage(e)),
+    });
   }
 
   /** Nach dem Öffnen/Anlegen eines Chats sicherstellen, dass er in der Liste steht. */

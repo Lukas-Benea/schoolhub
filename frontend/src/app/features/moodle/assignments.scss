@@ -70,279 +70,30 @@
   }
 }
 
-/* ── Abfahrtstafel ──────────────────────────────────────────
-   Eine Tafel, Zeilen statt Karten; Spalten wie bei Abfahrten:
-   wann, welche Linie (Fach), wohin (Aufgabe), noch, Stand. */
-.board {
-  --cols: 9.5rem 3.5rem minmax(0, 1fr) 7rem 9rem;
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  overflow: hidden;
-}
 
-.board-head {
-  display: grid;
-  grid-template-columns: var(--cols);
-  gap: 1rem;
-  padding: 0.625rem 1.25rem;
-  border-bottom: 1px solid var(--line);
-  color: var(--ink-3);
-  font-size: var(--t-xs);
-  font-weight: 500;
-}
-
-.group {
-  h2 {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-    padding: 1.125rem 1.25rem 0.375rem;
-    font-size: var(--t-lg);
-  }
-
-  .count {
-    color: var(--ink-3);
-    font-weight: 500;
-  }
-
-  &.late h2 {
-    color: var(--cancel);
-  }
-
-  & + .group {
-    border-top: 1px solid var(--line);
-  }
-}
-
-.toggle {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  width: 100%;
-  padding: 0 1.25rem 0 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-
-  h2 {
-    padding-bottom: 1rem;
-  }
-
-  .toggle-label {
-    color: var(--ink-2);
-    font-size: var(--t-sm);
-    font-weight: 600;
-    text-decoration: underline;
-    text-underline-offset: 0.18em;
-  }
-}
-
-.row {
-  position: relative;
-  display: grid;
-  grid-template-columns: var(--cols);
-  align-items: center;
-  gap: 1rem;
-  width: 100%;
-  min-height: 64px;
-  padding: 0.625rem 1.25rem;
-  border: 0;
-  border-top: 1px solid var(--line);
-  background: none;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-
-  h2 + & {
-    border-top-color: transparent;
-  }
-
-  &:hover {
-    background: var(--surface-2);
-
-    strong {
-      text-decoration: underline;
-      text-underline-offset: 0.18em;
-    }
-  }
-}
-
-/* Fälligkeit: Wochentag klein, Datum und Uhrzeit groß wie auf der Tafel */
-.due {
-  display: flex;
-  align-items: baseline;
-  gap: 0.375rem;
-  white-space: nowrap;
-
-  .day {
-    width: 1.5rem;
-    color: var(--ink-3);
-    font-size: var(--t-sm);
-  }
-
-  .date {
-    font-size: var(--t-xl);
-    line-height: 1;
-  }
-
-  .time {
-    color: var(--ink-3);
-    font-size: var(--t-md);
-    font-weight: 500;
-  }
-}
-
-.body {
-  display: grid;
-  min-width: 0;
-
-  strong {
-    overflow: hidden;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  small {
-    overflow: hidden;
-    color: var(--ink-3);
-    font-size: var(--t-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.left {
-  color: var(--ink-2);
-  font-size: var(--t-lg);
-  font-weight: 500;
-  white-space: nowrap;
-
-  &.hot {
-    color: var(--ink);
-    font-weight: 700;
-  }
-
-  .OVERDUE & {
-    color: var(--cancel);
-    font-size: var(--t-md);
-  }
-}
-
-/* Stand: Text mit kleinem Quadrat in der Statusfarbe */
-.state {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: var(--t-sm);
-  font-weight: 600;
-  white-space: nowrap;
-
-  i {
-    flex: none;
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-    background: var(--ink-3);
-  }
-
-  .OPEN & i {
-    background: transparent;
-    box-shadow: inset 0 0 0 2px var(--ink-2);
-  }
-
-  .DRAFT & i {
-    background: var(--signal);
-  }
-
-  .OVERDUE & {
-    color: var(--cancel);
-
-    i {
-      background: var(--cancel);
-    }
-  }
-
-  .SUBMITTED &,
-  .GRADED & {
-    color: var(--ok);
-
-    i {
-      background: var(--ok);
-    }
-  }
-
-  .CLOSED &,
-  .NOT_OPEN & {
-    color: var(--ink-3);
-  }
-}
-
-.empty {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 1.5rem 1.25rem;
-  color: var(--ok);
-  font-weight: 600;
-}
-
-@media (max-width: 760px) {
-  .board-head {
-    display: none;
-  }
-
-  .row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas:
-      'line body left'
-      'line due state';
-    gap: 0.125rem 0.875rem;
-    padding: 0.75rem 1rem;
-
-    sh-line {
-      grid-area: line;
-      align-self: start;
-      margin-top: 0.125rem;
-    }
-  }
-
-  .body {
-    grid-area: body;
-  }
-
-  .due {
-    grid-area: due;
-
-    .day {
-      width: auto;
-    }
-
-    .date {
-      font-size: var(--t-md);
-    }
-
-    .time {
-      font-size: var(--t-sm);
-    }
-  }
-
-  .left {
-    grid-area: left;
-    justify-self: end;
-    font-size: var(--t-md);
-  }
-
-  .state {
-    grid-area: state;
-    justify-self: end;
-    font-size: var(--t-xs);
-  }
-
-  .group h2 {
-    padding: 1rem 1rem 0.25rem;
-  }
+.assignment-tools, .view-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
+.assignment-tools { justify-content: space-between; gap: 1rem; margin: 1.25rem 0; }
+.assignment-tools .field { display: flex; align-items: center; gap: .6rem; max-width: 100%; }
+.assignment-tools select { min-width: 0; max-width: 20rem; }
+.view-tabs { border-bottom: 1px solid var(--line); }
+.view-tabs button { cursor: pointer; min-height: 44px; padding: .5rem; color: var(--ink-2); background: none; border: 0; border-bottom: 2px solid transparent; }
+.view-tabs button[aria-pressed=true] { font-weight: 700; color: var(--accent); border-color: var(--accent); }
+.view-tabs span { font-variant-numeric: tabular-nums; font-size: var(--t-xs); }
+.board { background: var(--surface); border-block: 1px solid var(--line); }
+.task-row { display: grid; align-items: center; grid-template-columns: 3rem minmax(0,1fr) minmax(7rem,auto) minmax(7rem,auto); gap: 1rem; width: 100%; min-height: 4.5rem; padding: .8rem 1rem; border: 0; background: transparent; cursor: pointer; text-align: left; }
+.task-row + .task-row { border-top: 1px solid var(--line); }
+.task-row:hover { background: var(--surface-2); }
+.task-row small, .task-due, .state { color: var(--ink-2); font-size: var(--t-sm); }
+.task-name { display: grid; overflow-wrap: anywhere; }
+.state { text-align: end; }
+.OVERDUE .state { color: var(--cancel); font-weight: 600; }
+.SUBMITTED .state, .GRADED .state, .LATE .state { color: var(--ok); }
+.connect-panel { margin-top: 1.5rem; }
+.connect-panel summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: .6rem 0; }
+.empty { padding: 1.2rem; color: var(--ink-2); }
+@media(max-width: 750px) {
+  .task-row { grid-template-columns: 2.5rem minmax(0,1fr); gap: .25rem .7rem; }
+  .task-row sh-line { grid-row: span 3; align-self: start; }
+  .task-due, .state { grid-column: 2; text-align: left; }
+  .assignment-tools select { max-width: 100%; }
 }

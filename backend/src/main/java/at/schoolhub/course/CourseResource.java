@@ -46,11 +46,42 @@ public class CourseResource {
 
     // ── Übersicht ─────────────────────────────────────────────
 
+    @Inject
+    at.schoolhub.moodle.MoodleService moodle;
+
     @GET
     @Path("/courses")
     @Transactional
     public CourseList list(@QueryParam("year") Integer year, @QueryParam("q") String q) {
-        return courses.list(currentUser.get(), year, q);
+        AppUser me = currentUser.get();
+        List<CourseDtos.CourseSummary> external = List.of();
+        String state = "NOT_CONNECTED";
+        String error = null;
+        if (me.role != at.schoolhub.user.Role.ADMIN && moodle.connected(me.id)) {
+            try {
+                external = moodleCourses(me);
+                state = "CONNECTED";
+            } catch (ApiException e) {
+                state = "ERROR";
+                error = e.getMessage();
+            }
+        }
+        return courses.list(me, year, q, external, state, error);
+    }
+
+    /** Moodle-Kurse als Kacheln, mit offenen Aufgaben aus der Abgaben-Liste. */
+    private List<CourseDtos.CourseSummary> moodleCourses(AppUser me) {
+        var assignments = moodle.listQuietly(me);
+        boolean student = me.role == at.schoolhub.user.Role.SCHUELER;
+        return moodle.courses(me).stream().map(c -> {
+            int open = (int) assignments.stream().filter(a -> a.courseId() == c.id())
+                    .filter(a -> List.of("OPEN", "DRAFT", "OVERDUE").contains(a.state())).count();
+            int y = moodle.schoolYearOf(c, me);
+            String code = at.schoolhub.moodle.MoodleService.subjectCodeOf(c);
+            return new CourseDtos.CourseSummary(c.id(), c.fullName().isBlank() ? c.shortName() : c.fullName(), null,
+                    code, null, y, SchoolYear.label(y), String.join(", ", c.teachers()), null, open,
+                    student ? "STUDENT" : "TEACHER", "MOODLE");
+        }).toList();
     }
 
     @GET
@@ -65,6 +96,24 @@ public class CourseResource {
     @Transactional
     public List<CourseDtos.UpcomingAssignment> upcoming(@QueryParam("limit") Integer limit) {
         return courses.upcoming(currentUser.get(), limit == null ? 5 : Math.min(Math.max(limit, 1), 20));
+    }
+
+    @GET
+    @Path("/courses/assignments")
+    @Transactional
+    public List<CourseDtos.UpcomingAssignment> assignments() {
+        return courses.assignments(currentUser.get());
+    }
+
+    @PUT
+    @Path("/courses/{id}/items/{iid}/completion")
+    @Transactional
+    public CourseDetail completion(@PathParam("id") Long id, @PathParam("iid") Long iid, CourseDtos.CompletionInput in) {
+        if (in == null) throw ApiException.badRequest("BODY", "Angabe zum Abschluss fehlt.");
+        AppUser me = currentUser.get();
+        var access = courses.require(id, me);
+        courses.setCompletion(access, iid, me, in.completed());
+        return courses.detail(access, me);
     }
 
     @GET
@@ -184,10 +233,11 @@ public class CourseResource {
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @Transactional
     public CourseDetail addFile(@PathParam("id") Long id, @PathParam("sid") Long sid, @RestForm("file") FileUpload file,
-                                @RestForm("title") String title, @RestForm("visible") Boolean visible) {
+                                @RestForm("title") String title, @RestForm("visible") Boolean visible,
+                                @RestForm("visibleFrom") java.time.Instant visibleFrom) {
         AppUser me = currentUser.get();
         CourseService.Access a = courses.requireEdit(id, me);
-        courses.addFile(a, courses.section(a, sid), file, title, visible == null || visible);
+        courses.addFile(a, courses.section(a, sid), file, title, visible == null || visible).visibleFrom = visibleFrom;
         return courses.detail(a, me);
     }
 

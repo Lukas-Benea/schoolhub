@@ -23,11 +23,8 @@ public interface UntisGateway {
 
     MasterData masterData(UntisLogin login);
 
-    /**
-     * Raumbelegung eines Tages: Raumkürzel → belegte Zeitraster-Einheiten (Startzeiten).
-     * Wirft {@code NO_RIGHT}, wenn das Konto fremde Raumpläne nicht sehen darf.
-     */
-    java.util.Map<String, java.util.List<java.time.LocalTime>> roomUsage(UntisLogin login, LocalDate date);
+    /** Raumpläne und das Zeitraster für den angefragten Wochentag. */
+    UntisModels.RoomSchedule roomUsage(UntisLogin login, LocalDate date);
 
     /** Untis-Elementtypen für {@link #elementTimetable}. */
     int ELEMENT_KLASSE = 1;

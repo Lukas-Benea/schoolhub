@@ -160,9 +160,9 @@
               </button>
             </li>
           } @else if (!covered) {
-            <li class="slot free" [class.room-free]="singleRoom()">
+            <li class="slot free" [class.room-free]="isRoomCell(col, r)">
               <span class="slot-time"><strong>{{ hm(u.start) }}</strong></span>
-              <span class="gap">{{ singleRoom() ? 'Raum frei' : 'Frei' }}</span>
+              <span class="gap">{{ singleRoom() ? (isRoomCell(col, r) ? 'Raum frei' : col.covered.has(r) ? 'Raum belegt' : 'Belegung unbekannt') : 'Frei' }}</span>
             </li>
           }
         }

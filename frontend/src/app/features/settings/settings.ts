@@ -128,7 +128,10 @@ export class SettingsPage {
 
   protected setColor(s: MetaSubject, color: string): void {
     this.subjects.update((list) => list.map((x) => (x.code === s.code ? { ...x, color: color.toUpperCase(), customColor: true } : x)));
-    this.api.setColor(s.code, color).subscribe({ error: (e) => this.error.set(errorMessage(e)) });
+    this.api.setColor(s.code, color).subscribe({ error: e => {
+      this.error.set(errorMessage(e));
+      this.loadSubjects();
+    } });
   }
 
   protected resetColor(s: MetaSubject): void {

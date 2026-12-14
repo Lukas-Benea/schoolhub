@@ -131,6 +131,26 @@ class UntisJsonRpcClientTest {
     }
 
     @Test
+    void roomGridUsesSelectedWeekdayAndMissingTimetableIsAnError() {
+        stubMethod("getTimegridUnits", """
+                [{"day":2,"timeUnits":[{"name":"1","startTime":800,"endTime":850}]},
+                 {"day":3,"timeUnits":[{"name":"1","startTime":900,"endTime":945}]}]""");
+        LocalDate tuesday = LocalDate.of(2026, 11, 24);
+        assertThat(client.getTimegrid(tuesday)).singleElement().satisfies(unit ->
+                assertThat(unit.start()).isEqualTo(LocalTime.of(9, 0)));
+        assertThat(client.getTimegrid(tuesday.plusDays(1))).isEmpty();
+        stubMethod("getTimetable", "null");
+        assertThatThrownBy(() -> client.getTimetable(1, 4, tuesday, tuesday)).isInstanceOf(UntisException.class);
+    }
+
+    @Test
+    void schoolyearsAreParsed() {
+        stubMethod("getSchoolyears", "[{\"id\":12,\"name\":\"2026/2027\",\"startDate\":20260914,\"endDate\":20270912}]");
+        assertThat(client.getSchoolyears()).singleElement()
+                .satisfies(y -> assertThat(y).containsExactly(LocalDate.of(2026, 9, 14), LocalDate.of(2027, 9, 12)));
+    }
+
+    @Test
     void missingRightIsReportedAsNoRight() {
         server.stubFor(post(urlPathEqualTo(RPC)).willReturn(okJson(
                 "{\"jsonrpc\":\"2.0\",\"id\":\"1\",\"error\":{\"code\":-8509,\"message\":\"no right\"}}")));

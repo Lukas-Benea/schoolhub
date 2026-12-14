@@ -117,7 +117,9 @@ public class IcalResource {
                             l.status() == LessonStatus.CANCELLED);
                 }
             }
-            for (EventDto e : calendar.events(user, today.minusDays(30), today.plusDays(90)).events()) {
+            var events = new java.util.ArrayList<>(calendar.events(user, today.minusDays(30), today.plusDays(30)).events());
+            events.addAll(calendar.events(user, today.plusDays(31), today.plusDays(90)).events());
+            for (EventDto e : events) {
                 String summary = (e.source().equals("MOODLE") ? "Abgabe: " : e.kind().equals("TERMIN") ? "" : e.kindLabel() + ": ") + e.title();
                 String desc = (e.description() != null ? e.description() + "\n" : "") + (e.classroomName() != null ? e.classroomName() : "");
                 if (e.startTime() != null) {

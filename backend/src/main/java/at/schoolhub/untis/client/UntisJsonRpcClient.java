@@ -165,7 +165,10 @@ public class UntisJsonRpcClient implements AutoCloseable {
         }
         JsonNode result = call("getTimetable", json.createObjectNode().set("options", options));
         List<UntisPeriod> periods = new ArrayList<>();
+        if (!result.isArray()) throw new UntisException(Kind.PROTOCOL, null, "Stundenplan fehlt in der Untis-Antwort.");
         for (JsonNode p : result) {
+            if (!p.hasNonNull("startTime") || !p.hasNonNull("endTime") || !p.hasNonNull("date"))
+                throw new UntisException(Kind.PROTOCOL, null, "Unvollständiger Unterrichtszeitraum.");
             periods.add(new UntisPeriod(
                     p.path("id").asLong(),
                     LocalDate.parse(p.path("date").asText(), UNTIS_DATE),
@@ -180,6 +183,16 @@ public class UntisJsonRpcClient implements AutoCloseable {
                     p.path("activityType").asText(null)));
         }
         return periods;
+    }
+
+    /** Schuljahre der Schule als [Start, Ende]. */
+    public List<LocalDate[]> getSchoolyears() {
+        List<LocalDate[]> out = new ArrayList<>();
+        for (JsonNode y : call("getSchoolyears", json.createObjectNode())) {
+            out.add(new LocalDate[]{LocalDate.parse(y.path("startDate").asText(), UNTIS_DATE),
+                    LocalDate.parse(y.path("endDate").asText(), UNTIS_DATE)});
+        }
+        return out;
     }
 
     public List<Subject> getSubjects() {
@@ -211,13 +224,21 @@ public class UntisJsonRpcClient implements AutoCloseable {
 
     /** Zeitraster der Schule (Montag als Referenz). */
     public List<TimeUnit> getTimegrid() {
+        return getTimegrid(null);
+    }
+
+    public List<TimeUnit> getTimegrid(LocalDate date) {
         List<TimeUnit> units = new ArrayList<>();
         JsonNode days = call("getTimegridUnits", json.createObjectNode());
-        if (days.isArray() && !days.isEmpty()) {
-            for (JsonNode u : days.get(0).path("timeUnits")) {
-                units.add(new TimeUnit(u.path("name").asText(),
-                        untisTime(u.path("startTime").asInt()), untisTime(u.path("endTime").asInt())));
+        for (JsonNode day : days) {
+            if (date != null && day.path("day").asInt() != date.getDayOfWeek().getValue() % 7 + 1) continue;
+            for (JsonNode u : day.path("timeUnits")) {
+                if (!u.hasNonNull("startTime") || !u.hasNonNull("endTime")) continue;
+                LocalTime start = untisTime(u.path("startTime").asInt());
+                LocalTime end = untisTime(u.path("endTime").asInt());
+                if (start.isBefore(end)) units.add(new TimeUnit(u.path("name").asText(), start, end));
             }
+            break;
         }
         return units;
     }

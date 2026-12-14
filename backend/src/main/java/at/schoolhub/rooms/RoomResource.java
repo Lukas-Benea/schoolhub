@@ -2,8 +2,8 @@ package at.schoolhub.rooms;
 
 import at.schoolhub.common.ApiException;
 import at.schoolhub.common.TimeProvider;
-import at.schoolhub.timetable.TimetableDtos.MetaUnit;
-import at.schoolhub.timetable.TimetableService;
+import at.schoolhub.untis.UntisModels.*;
+import java.time.Instant;
 import at.schoolhub.untis.UntisCache;
 import at.schoolhub.untis.UntisCredentialService;
 import at.schoolhub.untis.UntisException;
@@ -19,25 +19,22 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Response;
 
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /** Freie Räume finden: welche Räume sind an einem Tag in welcher Einheit frei? */
 @Path("/api/rooms")
 @RolesAllowed({"SCHUELER", "LEHRER", "ADMIN"})
 public class RoomResource {
 
-    private static final TypeReference<Map<String, List<LocalTime>>> USAGE = new TypeReference<>() {
-    };
+    private static final TypeReference<RoomSchedule> USAGE = new TypeReference<>() {};
 
-    public record RoomDay(String code, String name, List<String> busyUnits, List<String> freeUnits) {
-    }
+    public record RoomDay(String code, String name, boolean known, List<RoomInterval> intervals,
+                          List<String> busyUnits, List<String> freeUnits) {}
 
-    public record RoomsResponse(LocalDate date, List<MetaUnit> timegrid, List<RoomDay> rooms) {
-    }
+    public record RoomsResponse(LocalDate date, List<TimeUnit> timegrid, List<RoomDay> rooms,
+                                Instant fetchedAt, boolean stale, String zone, String source) {}
 
     @Inject
     UntisGatewaySelector untis;
@@ -45,8 +42,6 @@ public class RoomResource {
     UntisCache cache;
     @Inject
     UntisCredentialService credentials;
-    @Inject
-    TimetableService timetable;
     @Inject
     CurrentUser currentUser;
     @Inject
@@ -63,10 +58,10 @@ public class RoomResource {
         }
         Long me = currentUser.id();
         UntisLogin login = credentials.load(me);
-        var meta = timetable.meta(me);
-        Map<String, List<LocalTime>> usage;
+        UntisCache.Cached<RoomSchedule> snapshot;
         try {
-            usage = cache.get(me, "rooms:" + day, cache.timetableTtl(), USAGE, () -> untis.get().roomUsage(login, day)).value();
+            snapshot = cache.get(me, "room-intervals:" + day, cache.timetableTtl(), USAGE,
+                    () -> untis.get().roomUsage(login, day));
         } catch (UntisException e) {
             if (e.kind() == UntisException.Kind.NO_RIGHT) {
                 throw new ApiException(Response.Status.FORBIDDEN, "NO_RIGHT",
@@ -74,18 +69,21 @@ public class RoomResource {
             }
             throw e;
         }
-        Map<String, String> names = new java.util.HashMap<>();
-        meta.rooms().forEach(r -> names.put(r.code(), r.name()));
+        RoomSchedule schedule = snapshot.value();
         List<RoomDay> rooms = new ArrayList<>();
-        for (var e : usage.entrySet()) {
+        for (RoomPlan plan : schedule.rooms()) {
+            boolean known = plan.known() && !snapshot.stale();
             List<String> busy = new ArrayList<>();
             List<String> free = new ArrayList<>();
-            for (MetaUnit u : meta.timegrid()) {
-                boolean used = e.getValue().stream().anyMatch(t -> !t.isBefore(u.start()) && t.isBefore(u.end()));
-                (used ? busy : free).add(u.name());
+            if (known) {
+                for (TimeUnit unit : schedule.timegrid()) {
+                    boolean used = plan.intervals().stream().anyMatch(i -> i.overlaps(unit.start(), unit.end()));
+                    (used ? busy : free).add(unit.name());
+                }
             }
-            rooms.add(new RoomDay(e.getKey(), names.getOrDefault(e.getKey(), e.getKey()), busy, free));
+            rooms.add(new RoomDay(plan.code(), plan.name(), known, known ? plan.intervals() : List.of(), busy, free));
         }
-        return new RoomsResponse(day, meta.timegrid(), rooms);
+        return new RoomsResponse(day, schedule.timegrid(), rooms, snapshot.fetchedAt(), snapshot.stale(),
+                time.zone().getId(), untis.get().sourceName());
     }
 }

@@ -22,6 +22,9 @@
       <p class="alert">{{ error() }}</p>
     }
 
+    @if (store.error()) {
+      <p class="alert" role="alert">{{ store.error() }} <button class="btn small" (click)="store.refresh()">Erneut laden</button></p>
+    }
     @if (hits(); as results) {
       <ul class="items">
         @for (h of results; track h.messageId) {

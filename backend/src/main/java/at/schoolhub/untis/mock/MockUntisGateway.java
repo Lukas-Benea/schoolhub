@@ -1,5 +1,8 @@
 package at.schoolhub.untis.mock;
 
+import at.schoolhub.untis.UntisModels.RoomInterval;
+import at.schoolhub.untis.UntisModels.RoomPlan;
+import at.schoolhub.untis.UntisModels.RoomSchedule;
 import at.schoolhub.untis.Totp;
 import at.schoolhub.untis.UntisException;
 import at.schoolhub.untis.UntisException.Kind;
@@ -174,17 +177,19 @@ public class MockUntisGateway implements UntisGateway {
 
     /** Belegung aus den Stundenplänen aller Demo-Klassen (Raumänderungen und Entfall berücksichtigt). */
     @Override
-    public java.util.Map<String, List<java.time.LocalTime>> roomUsage(UntisLogin login, LocalDate date) {
+    public RoomSchedule roomUsage(UntisLogin login, LocalDate date) {
         authenticate(login);
-        java.util.Map<String, List<java.time.LocalTime>> out = new java.util.TreeMap<>();
-        MockSchool.ROOMS.forEach(r -> out.put(r.name(), new ArrayList<>()));
+        var usage = new java.util.HashMap<String, List<RoomInterval>>();
+        MockSchool.ROOMS.forEach(r -> usage.put(r.name(), new ArrayList<>()));
         for (Element k : MockSchool.KLASSEN) {
             for (UntisPeriod p : classTimetable(k.name(), date, date)) {
                 if ("cancelled".equals(p.code())) continue;
-                p.rooms().forEach(r -> out.computeIfAbsent(r.name(), x -> new ArrayList<>()).add(p.start()));
+                p.rooms().forEach(r -> usage.computeIfAbsent(r.name(), x -> new ArrayList<>())
+                        .add(new RoomInterval(p.start(), p.end())));
             }
         }
-        return out;
+        var plans = MockSchool.ROOMS.stream().map(r -> new RoomPlan(r.name(), r.longName(), true, usage.get(r.name()))).toList();
+        return new RoomSchedule(date.getDayOfWeek().getValue() <= 5 ? MockSchool.TIMEGRID : List.of(), plans);
     }
 
     @Override

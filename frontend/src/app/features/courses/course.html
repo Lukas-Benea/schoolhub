@@ -43,6 +43,24 @@
     }
   </header>
 
+  <div class="course-overview">
+    @if (!c.canEdit && progress().total) {
+      <section><h2>Dein Fortschritt</h2>
+        <strong>{{ progress().done }} von {{ progress().total }}</strong>
+        <progress aria-label="Abgeschlossene Aktivitäten" [value]="progress().done" [max]="progress().total"></progress>
+      </section>
+    }
+    @if (deadlines().length) {
+      <section><h2>Abgabefristen</h2>@for (i of deadlines(); track i.id) {
+        <a [routerLink]="[]" [queryParams]="{ inhalt: i.id, abschnitt: i.sectionId }" queryParamsHandling="merge">{{ i.title }} <small>{{ due(i.dueAt!) }}</small></a>
+      }</section>
+    }
+    @if (news().length) {
+      <section><h2>Ankündigungen</h2>@for (i of news(); track i.id) {
+        <a [routerLink]="[]" [queryParams]="{ inhalt: i.id, abschnitt: i.sectionId }" queryParamsHandling="merge">{{ i.title }}</a>
+      }</section>
+    }
+  </div>
   @if (editMode()) {
     <div class="edit-bar" role="region" aria-label="Kurs bearbeiten">
       <span><sh-icon name="edit" [size]="16" /> Bearbeiten: Ziehen zum Sortieren, Auge für Entwurf oder Freigabe.</span>
@@ -67,7 +85,7 @@
       <ol id="toc-list">
         @for (s of c.sections; track s.id) {
           <li>
-            <a [routerLink]="[]" [queryParams]="{ abschnitt: s.id, inhalt: null }" queryParamsHandling="merge" (click)="goSection(s)"
+            <a [routerLink]="[]" [queryParams]="{ abschnitt: s.id, inhalt: null }" queryParamsHandling="merge" (click)="tocOpen.set(false)"
               [class.active]="activeSectionId() === s.id" [class.hidden]="!s.visible" [title]="s.title">
               <span class="ellipsis">{{ s.title }}</span>
               @if (!c.canEdit && openCount(s)) { <span class="badge num">{{ openCount(s) }}</span> }
@@ -109,7 +127,7 @@
             }
           </header>
 
-          <div class="section-body" [id]="'body-' + s.id" [class.collapsed]="!isOpen(s)">
+          <div class="section-body" [id]="'body-' + s.id" [class.collapsed]="!isOpen(s)" [attr.inert]="!isOpen(s) ? '' : null">
             <div class="section-inner">
               <ul class="items">
                 @for (i of s.items; track i.id; let ii = $index; let lastItem = $last) {
@@ -146,13 +164,19 @@
                                 } @else { Ohne Frist }
                               </small>
                             } @else {
-                              <small class="ellipsis">{{ open ? 'Zuklappen' : 'Text anzeigen' }}</small>
+                              <small class="ellipsis">{{ i.kind === 'ANNOUNCEMENT' ? 'Ankündigung' : 'Text' }}</small>
                             }
                           </button>
                         }
                       }
 
                       <span class="side">
+                        @if (!c.canEdit && i.kind !== 'ASSIGNMENT' && i.kind !== 'ANNOUNCEMENT') {
+                          <button class="btn small" [attr.aria-pressed]="i.completed" [disabled]="busy()" (click)="mark(i)"
+                            [attr.aria-label]="i.title + (i.completed ? ' als offen markieren' : ' als erledigt markieren')">
+                            {{ i.completed ? '✓ Erledigt' : 'Abhaken' }}
+                          </button>
+                        }
                         @if (note) { <span class="tag">{{ note }}</span> }
                         @if (i.kind === 'ASSIGNMENT') {
                           @if (c.canEdit) {
@@ -180,7 +204,7 @@
                       </span>
                     </div>
 
-                    @if (open && (i.kind === 'TEXT' || i.kind === 'ASSIGNMENT')) {
+                    @if (open && (i.kind === 'TEXT' || i.kind === 'ASSIGNMENT' || i.kind === 'ANNOUNCEMENT')) {
                       <div class="detail">
                         @if (i.description) {
                           <p class="text">@for (p of linkify(i.description); track $index) {@if (p.href) {<a [href]="p.href" target="_blank" rel="noopener noreferrer">{{ p.text }}</a>} @else {<span>{{ p.text }}</span>}}</p>

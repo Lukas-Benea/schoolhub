@@ -12,12 +12,15 @@ public final class CourseDtos {
     public record YearTab(int year, String label, String schoolYear, boolean current) {
     }
 
+    /** {@code source}: SCHOOLHUB (eigener Kurs) oder MOODLE (live aus Moodle, nur lesen und abgeben). */
     public record CourseSummary(Long id, String name, String description, String subjectCode, String color, int schoolYear,
                                 String schoolYearLabel, String teacher, String classroom, int openAssignments,
-                                String role) {
+                                String role, String source) {
     }
 
-    public record CourseList(int currentYear, int year, List<YearTab> tabs, List<CourseSummary> courses, boolean canCreate) {
+    /** {@code moodle}: CONNECTED, NOT_CONNECTED, ERROR (dann steht der Grund in {@code moodleError}). */
+    public record CourseList(int currentYear, int year, List<YearTab> tabs, List<CourseSummary> courses, boolean canCreate,
+                             String moodle, String moodleError) {
     }
 
     public record FileInfo(Long id, String name, String contentType, long size) {
@@ -33,8 +36,10 @@ public final class CourseDtos {
     public record ItemDto(Long id, Long sectionId, String kind, String title, String description, String url, int position,
                           boolean visible, Instant visibleFrom, boolean released, Instant dueAt, List<String> allowedTypes,
                           Integer maxMb, FileInfo file, String state, MySubmission mySubmission, Integer submissionCount,
-                          Instant createdAt) {
+                          Instant createdAt, boolean completed) {
     }
+
+    public record CompletionInput(boolean completed) {}
 
     public record SectionDto(Long id, String title, int position, boolean visible, List<ItemDto> items) {
     }

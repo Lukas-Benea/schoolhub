@@ -56,6 +56,18 @@ public final class UntisModels {
                                String reason, String text, boolean excused, String excuseStatus) {
     }
 
+    public record RoomInterval(LocalTime start, LocalTime end) {
+        public boolean overlaps(LocalTime from, LocalTime to) {
+            return start.isBefore(to) && end.isAfter(from);
+        }
+    }
+
+    public record RoomPlan(String code, String name, boolean known, List<RoomInterval> intervals) {
+    }
+
+    public record RoomSchedule(List<TimeUnit> timegrid, List<RoomPlan> rooms) {
+    }
+
     public record MasterData(List<Subject> subjects, List<Element> teachers, List<Element> rooms,
                              List<Element> klassen, List<TimeUnit> timegrid) {
     }

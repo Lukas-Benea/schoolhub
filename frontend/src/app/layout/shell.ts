@@ -56,7 +56,7 @@ export class Shell {
       { path: '/heute', label: 'Heute', icon: 'today' },
       { path: '/stundenplan', label: 'Stundenplan', icon: 'timetable' },
       { path: '/kalender', label: 'Kalender', icon: 'calendar' },
-      { path: '/klassen', label: 'Klassen', icon: 'users', badge: this.classrooms.unread() },
+      { path: '/klassen', label: 'Klassen', icon: 'users', section: 'Unterricht', badge: this.classrooms.unread() },
       { path: '/kurse', label: 'Kurse', icon: 'courses' },
     ];
     if (!this.auth.isAdmin()) items.push({ path: '/chats', label: 'Chats', icon: 'message', badge: this.chats.unread() });

@@ -42,17 +42,17 @@ class CourseResourceTest {
                 .body("canCreate", is(false))
                 .body("tabs.label", contains("1. Jahr", "2. Jahr", "3. Jahr", "4. Jahr"))
                 .body("tabs.find { it.current }.year", is(YEAR))
-                .body("courses.subjectCode", containsInAnyOrder("POS", "AM"))
+                .body("courses.findAll { it.source == 'SCHOOLHUB' }.subjectCode", containsInAnyOrder("POS", "AM"))
                 .body("courses.every { it.schoolYear == " + YEAR + " }", is(true));
     }
 
     @Test
     void olderYearsOnlyViaFilterAndSearchWorks() {
         as("schueler").get("/api/courses?year=" + (YEAR - 1)).then().statusCode(200)
-                .body("courses.size()", is(1))
-                .body("courses[0].schoolYearLabel", is(SchoolYear.label(YEAR - 1)));
+                .body("courses.findAll { it.source == 'SCHOOLHUB' }.size()", is(1))
+                .body("courses.every { it.schoolYearLabel == '" + SchoolYear.label(YEAR - 1) + "' }", is(true));
         as("schueler").get("/api/courses?q=mathe").then().statusCode(200)
-                .body("courses.subjectCode", contains("AM"));
+                .body("courses.findAll { it.source == 'SCHOOLHUB' }.subjectCode", contains("AM"));
     }
 
     @Test
@@ -91,6 +91,21 @@ class CourseResourceTest {
                 .body("sections.collectMany { it.items }.find { it.title == 'Projektabgabe' }.visible", is(false))
                 .body("sections.collectMany { it.items }.find { it.title == 'Projektauftrag' }.released", is(false))
                 .body("sections.collectMany { it.items }.find { it.title == 'Übung 07: Collections' }.submissionCount", is(2));
+    }
+
+    @Test
+    void materialCompletionIsPersonalAndCanBeReversed() {
+        int course = pos();
+        int file = item(course, "schueler", "Semesterplan POS");
+        String url = "/api/courses/" + course + "/items/" + file + "/completion";
+        String completed = "sections.collectMany { it.items }.find { it.id == " + file + " }.completed";
+        for (int n = 0; n < 2; n++) {
+            as("schueler").contentType(ContentType.JSON).body(Map.of("completed", true))
+                    .put(url).then().statusCode(200).body(completed, is(true));
+        }
+        as("schueler2").get("/api/courses/" + course).then().statusCode(200).body(completed, is(false));
+        as("schueler").contentType(ContentType.JSON).body(Map.of("completed", false))
+                .put(url).then().statusCode(200).body(completed, is(false));
     }
 
     @Test
@@ -154,6 +169,8 @@ class CourseResourceTest {
 
         as("schueler").multiPart("files", "v1.zip", "eins".getBytes()).post(url).then().statusCode(200)
                 .body("sections.collectMany { it.items }.find { it.id == " + ue8 + " }.state", is("SUBMITTED"));
+        as("schueler").get("/api/courses/assignments").then().statusCode(200)
+                .body("find { it.itemId == " + ue8 + " }.state", is("SUBMITTED"));
         // Neue Abgabe ersetzt die alte vollständig
         as("schueler").multiPart("files", "v2.ZIP", "zwei".getBytes()).post(url).then().statusCode(200)
                 .body("sections.collectMany { it.items }.find { it.id == " + ue8 + " }.mySubmission.files.name", contains("v2.ZIP"));

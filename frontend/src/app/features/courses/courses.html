@@ -1,7 +1,7 @@
 <header class="page-head">
   <div>
     <h1>Kurse</h1>
-    <p>Unterlagen, Aufgaben und Abgaben, nach Abschnitten geordnet.</p>
+
   </div>
   @if (data()?.canCreate) {
     <button type="button" class="btn primary" (click)="openCreate()"><sh-icon name="plus" [size]="16" /> Neuer Kurs</button>
@@ -42,10 +42,20 @@
     {{ d.courses.length }} {{ d.courses.length === 1 ? 'Kurs' : 'Kurse' }}@if (query()) { für „{{ query() }}“}.
   </p>
 
+  @if (d.moodle === 'NOT_CONNECTED') {
+    <p class="moodle-hint">
+      <sh-icon name="link" [size]="16" />
+      <span>Deine Moodle-Kurse erscheinen hier, sobald dein Moodle-Konto verbunden ist.</span>
+      <a class="btn small" routerLink="/abgaben">Moodle verbinden</a>
+    </p>
+  } @else if (d.moodle === 'ERROR') {
+    <p class="alert" role="alert">Moodle-Kurse konnten nicht geladen werden: {{ d.moodleError }}</p>
+  }
+
   <ul class="grid" [class.loading]="loading()">
-    @for (c of d.courses; track c.id) {
+    @for (c of d.courses; track c.source + c.id) {
       <li>
-        <a class="tile" [routerLink]="['/kurse', c.id]" [title]="c.name">
+        <a class="tile" [routerLink]="c.source === 'MOODLE' ? ['/kurse', 'moodle', c.id] : ['/kurse', c.id]" [title]="c.name">
           <span class="tile-head">
             <sh-line [code]="c.subjectCode ?? c.name.slice(0, 3).toUpperCase()" [color]="c.color" size="lg" />
             @if (c.openAssignments) {
@@ -60,7 +70,8 @@
             <span class="ellipsis" [title]="c.teacher">{{ c.teacher }}</span>
             @if (c.classroom) { <span>{{ c.classroom }}</span> }
           </span>
-          @if (c.role === 'TEACHER') { <span class="role">Deine Leitung</span> }
+          @if (c.source === 'MOODLE') { <span class="role">aus Moodle</span> }
+          @else if (c.role === 'TEACHER') { <span class="role">Deine Leitung</span> }
         </a>
       </li>
     } @empty {
@@ -72,7 +83,7 @@
           <p>In diesem Schuljahr gibt es noch keine Kurse.</p>
           <button type="button" class="btn primary" (click)="openCreate()">Ersten Kurs anlegen</button>
         } @else {
-          <p>In diesem Schuljahr bist du in keinem Kurs. Kurse legen deine Lehrkräfte an.</p>
+          <p>In diesem Schuljahr bist du in keinem Kurs.@if (d.moodle === 'CONNECTED') { Auch in Moodle gibt es für dieses Schuljahr keine Kurse. }</p>
         }
       </li>
     }

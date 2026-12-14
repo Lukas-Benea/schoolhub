@@ -1,0 +1,177 @@
+@if (data(); as a) {
+  <nav class="crumbs" aria-label="Brotkrümel">
+    <a routerLink="/kurse" [queryParams]="{ jahr: a.schoolYear }">Kurse</a>
+    <sh-icon name="right" [size]="14" />
+    <a [routerLink]="['/kurse', 'moodle', a.courseId]" class="ellipsis" [title]="a.courseName">{{ a.courseName }}</a>
+    <sh-icon name="right" [size]="14" />
+    <a [routerLink]="['/kurse', 'moodle', a.courseId]" [queryParams]="{ abschnitt: a.sectionId }" class="ellipsis" [title]="a.sectionName">{{ a.sectionName }}</a>
+    <sh-icon name="right" [size]="14" />
+    <span class="ellipsis" aria-current="page" [title]="a.module.name">{{ a.module.name }}</span>
+  </nav>
+
+  @let m = a.module;
+  <header class="act-head">
+    <span class="act-icon" [class.assign]="m.modName === 'assign'" aria-hidden="true"><sh-icon [name]="modIcon[m.modName] ?? 'file'" [size]="22" /></span>
+    <div>
+      <p class="act-kind">{{ modLabel[m.modName] ?? 'Aktivität' }}</p>
+      <h1>{{ m.name }}</h1>
+    </div>
+    @if (m.moodleUrl) {
+      <a class="btn ghost" [href]="m.moodleUrl" target="_blank" rel="noopener noreferrer">In Moodle öffnen</a>
+    }
+  </header>
+
+  @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+
+  @if (m.descriptionHtml && m.modName !== 'assign') {
+    <div class="html intro" [innerHTML]="m.descriptionHtml"></div>
+  }
+
+  @switch (m.modName) {
+    @case ('resource') {
+      @if (m.files[0]; as f) {
+        <div class="file-bar">
+          <sh-icon [name]="fileIcon(f.mimeType ?? '')" [size]="20" />
+          <span class="ellipsis" [title]="f.name"><strong>{{ f.name }}</strong></span>
+          <small>{{ size(f.size) }}</small>
+          <button type="button" class="btn primary small" (click)="download(f)"><sh-icon name="download" [size]="16" /> Herunterladen</button>
+        </div>
+        @if (previewUrl()) {
+          <iframe class="viewer" [src]="previewUrl()" [title]="'Vorschau ' + f.name"></iframe>
+        } @else if (imageUrl()) {
+          <img class="viewer-img" [src]="imageUrl()" [alt]="f.name" />
+        } @else if (previewError()) {
+          <p class="alert">{{ previewError() }}</p>
+        } @else if (canPreview(f)) {
+          <div class="skeleton viewer"></div>
+        } @else {
+          <p class="muted">Für diese Datei gibt es keine Vorschau. Lade sie herunter, um sie zu öffnen.</p>
+        }
+      } @else {
+        <p class="muted">Moodle liefert für diesen Inhalt keine Datei.</p>
+      }
+    }
+    @case ('folder') {
+      <ul class="file-list">
+        @for (f of m.files; track f.index) {
+          <li>
+            <sh-icon [name]="fileIcon(f.mimeType ?? '')" [size]="18" />
+            <button type="button" class="file-name" (click)="openPreview(f)" [title]="f.path + f.name">
+              <span class="ellipsis">{{ f.path !== '/' ? f.path.slice(1) : '' }}{{ f.name }}</span>
+            </button>
+            <small>{{ size(f.size) }}</small>
+            <button type="button" class="btn ghost icon small" (click)="download(f)" [attr.aria-label]="f.name + ' herunterladen'"><sh-icon name="download" [size]="16" /></button>
+          </li>
+        } @empty {
+          <li class="muted">Das Verzeichnis ist leer.</li>
+        }
+      </ul>
+    }
+    @case ('url') {
+      @let target = m.externalUrl ?? m.moodleUrl;
+      <a class="link-card" [href]="target" target="_blank" rel="noopener noreferrer">
+        <sh-icon name="link" [size]="22" />
+        <span><strong>{{ host(target) }}</strong><small class="ellipsis">{{ target }}</small></span>
+        <span class="btn primary small">Link öffnen</span>
+      </a>
+    }
+    @case ('page') {
+      @if (a.pageHtml) {
+        <article class="html page" [innerHTML]="a.pageHtml"></article>
+      } @else {
+        <p class="muted">Moodle liefert den Text dieser Seite nicht. Öffne sie in Moodle.</p>
+      }
+    }
+    @case ('assign') {
+      @if (m.assignment; as asg) {
+        <dl class="facts act-facts">
+          <div><dt>Fällig</dt><dd>{{ asg.dueDate ? due(asg.dueDate) : 'ohne Frist' }}</dd></div>
+          @if (asg.dueDate && (asg.state === 'OPEN' || asg.state === 'DRAFT' || asg.state === 'OVERDUE')) {
+            <div><dt>Noch</dt><dd [class.late]="asg.state === 'OVERDUE'">{{ rel(asg.dueDate) }}</dd></div>
+          }
+          <div><dt>Stand</dt><dd><span class="state" [class]="stateClass(asg.state)"><i aria-hidden="true"></i>{{ stateLabel(asg.state) }}</span></dd></div>
+          @if (asg.grade) { <div><dt>Bewertung</dt><dd>{{ asg.grade }}</dd></div> }
+        </dl>
+      }
+      @if (m.descriptionHtml) { <div class="html intro" [innerHTML]="m.descriptionHtml"></div> }
+      <div class="mine-actions">
+        @if (m.assignment) {
+          <button type="button" class="btn primary" (click)="sheetOpen.set(true)"><sh-icon name="upload" [size]="16" />
+            {{ m.assignment.state === 'SUBMITTED' || m.assignment.state === 'GRADED' ? 'Abgabe ansehen' : 'Abgabe hinzufügen' }}</button>
+        } @else {
+          <p class="muted">Diese Aufgabe liegt außerhalb des Zeitraums, den SchoolHub aus Moodle lädt.</p>
+        }
+      </div>
+    }
+    @case ('forum') {
+      <ul class="discussions">
+        @for (d of a.discussions ?? []; track d.id) {
+          @let open = openDiscussion() === d.id;
+          <li [class.open]="open">
+            <button type="button" class="disc-head" (click)="toggleDiscussion(d)" [attr.aria-expanded]="open">
+              <span class="disc-title">
+                <strong>@if (d.pinned) { <sh-icon name="pushpin" [size]="14" /> }{{ d.subject }}</strong>
+                <small>{{ d.author }}, {{ stamp(d.created) }}</small>
+              </span>
+              <span class="replies num">{{ d.replies }} {{ d.replies === 1 ? 'Antwort' : 'Antworten' }}</span>
+            </button>
+            @if (open) {
+              <div class="posts">
+                @if (postsOf(d.id); as posts) {
+                  @for (p of posts; track p.id) {
+                    <article class="post" [class.reply]="p.parentId !== 0">
+                      <header><strong>{{ p.author }}</strong><small>{{ stamp(p.created) }}</small></header>
+                      <div class="html" [innerHTML]="p.messageHtml"></div>
+                    </article>
+                  }
+                } @else if (postState(d.id)) {
+                  <p class="alert">{{ postState(d.id) }}</p>
+                } @else {
+                  <div class="skeleton" style="height: 80px"></div>
+                }
+              </div>
+            }
+          </li>
+        } @empty {
+          <li class="muted">Noch keine Diskussionen in diesem Forum.</li>
+        }
+      </ul>
+    }
+    @default {
+      <div class="foreign">
+        <p>{{ modLabel[m.modName] ?? 'Diese Aktivität' }} lässt sich nur in Moodle bearbeiten.</p>
+        @if (m.moodleUrl) { <a class="btn primary" [href]="m.moodleUrl" target="_blank" rel="noopener noreferrer">In Moodle öffnen</a> }
+      </div>
+    }
+  }
+
+  <nav class="act-nav" aria-label="Weitere Inhalte">
+    @if (a.previous; as p) {
+      <a class="prev" [routerLink]="['/kurse', 'moodle', a.courseId, 'inhalt', p.cmid]">
+        <sh-icon name="left" [size]="18" /><span><small>Vorheriger Inhalt</small><strong class="ellipsis">{{ p.name }}</strong></span>
+      </a>
+    } @else { <span></span> }
+    <a class="back" [routerLink]="['/kurse', 'moodle', a.courseId]" [queryParams]="{ abschnitt: a.sectionId }">Zum Kurs</a>
+    @if (a.next; as n) {
+      <a class="next" [routerLink]="['/kurse', 'moodle', a.courseId, 'inhalt', n.cmid]">
+        <span><small>Nächster Inhalt</small><strong class="ellipsis">{{ n.name }}</strong></span><sh-icon name="right" [size]="18" />
+      </a>
+    } @else { <span></span> }
+  </nav>
+
+  @if (sheetOpen() && m.assignmentId) {
+    <sh-assignment-sheet [assignmentId]="m.assignmentId" (closed)="sheetOpen.set(false)" (changed)="onAssignmentChanged()" />
+  }
+  @if (preview(); as p) {
+    <sh-file-preview [file]="p.target" [loader]="loaderFor(p.file)" (closed)="preview.set(null)" />
+  }
+} @else if (error()) {
+  <section class="empty">
+    <h1>Inhalt konnte nicht geladen werden</h1>
+    <p>{{ error() }}</p>
+    <a class="btn" [routerLink]="['/kurse', 'moodle', id()]">Zum Kurs</a>
+  </section>
+} @else {
+  <div class="skeleton" style="height: 56px; margin-bottom: 1.5rem; max-width: 640px"></div>
+  <div class="skeleton" style="height: 420px"></div>
+}

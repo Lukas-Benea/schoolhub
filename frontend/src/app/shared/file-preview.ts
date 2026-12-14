@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { Observable } from 'rxjs';
 import { Api } from '../core/api.service';
 import { fileSize } from '../core/dates';
 import { errorMessage } from '../core/errors';
@@ -76,6 +77,8 @@ export class FilePreview {
   readonly file = input.required<PreviewTarget>();
   /** Woher die Datei kommt: Klassenraum-Ablage oder Chat. */
   readonly source = input<'files' | 'chat'>('files');
+  /** Eigene Quelle (z. B. Moodle-Datei über SchoolHub); hat Vorrang vor {@link source}. */
+  readonly loader = input<Observable<Blob> | null>(null);
   readonly closed = output<void>();
 
   protected readonly url = signal<string | null>(null);
@@ -97,7 +100,7 @@ export class FilePreview {
   constructor() {
     const destroy = inject(DestroyRef);
     queueMicrotask(() => {
-      const load = this.source() === 'chat' ? this.api.chatFileBlob(this.file().id) : this.api.fileBlob(this.file().id);
+      const load = this.loader() ?? (this.source() === 'chat' ? this.api.chatFileBlob(this.file().id) : this.api.fileBlob(this.file().id));
       load.subscribe({
         next: async (blob) => {
           this.blob = blob;

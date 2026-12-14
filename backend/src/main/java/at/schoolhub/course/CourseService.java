@@ -58,6 +58,8 @@ public class CourseService {
     static final int MAX_SUBMISSION_FILES = 10;
 
     @Inject
+    jakarta.persistence.EntityManager em;
+    @Inject
     TimeProvider time;
     @Inject
     FileService files;
@@ -88,11 +90,19 @@ public class CourseService {
     // ── Übersicht ─────────────────────────────────────────────
 
     public CourseList list(AppUser me, Integer requestedYear, String query) {
+        return list(me, requestedYear, query, List.of(), "NOT_CONNECTED", null);
+    }
+
+    /** Wie oben, plus Kurse aus anderen Quellen (Moodle), die im selben Schuljahr-Filter erscheinen. */
+    public CourseList list(AppUser me, Integer requestedYear, String query, List<CourseSummary> external, String moodle,
+                           String moodleError) {
         int current = SchoolYear.of(time.today());
         List<Course> all = me.role == Role.ADMIN
                 ? Course.list("school = ?1", me.school)
                 : Course.list("id in (select m.id.courseId from CourseMember m where m.id.userId = ?1)", me.id);
-        List<YearTab> tabs = tabs(me, current, all.stream().map(c -> c.schoolYear).collect(Collectors.toSet()));
+        Set<Integer> years = all.stream().map(c -> c.schoolYear).collect(Collectors.toSet());
+        external.forEach(e -> years.add(e.schoolYear()));
+        List<YearTab> tabs = tabs(me, current, years);
         int year = requestedYear != null ? requestedYear : current;
         String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
         List<Course> inYear = all.stream()
@@ -102,8 +112,14 @@ public class CourseService {
                 .sorted(Comparator.comparing((Course c) -> c.name.toLowerCase(Locale.ROOT)))
                 .toList();
         Map<Long, CourseMember.Role> roles = roles(me, inYear);
-        List<CourseSummary> out = inYear.stream().map(c -> summary(c, me, roles.get(c.id))).toList();
-        return new CourseList(current, year, tabs, out, me.role != Role.SCHUELER);
+        List<CourseSummary> out = new ArrayList<>(inYear.stream().map(c -> summary(c, me, roles.get(c.id))).toList());
+        external.stream()
+                .filter(e -> e.schoolYear() == year)
+                .filter(e -> q.isEmpty() || e.name().toLowerCase(Locale.ROOT).contains(q)
+                        || (e.subjectCode() != null && e.subjectCode().toLowerCase(Locale.ROOT).contains(q)))
+                .forEach(out::add);
+        out.sort(Comparator.comparing((CourseSummary c) -> c.name().toLowerCase(Locale.ROOT)));
+        return new CourseList(current, year, tabs, out, me.role != Role.SCHUELER, moodle, moodleError);
     }
 
     /**
@@ -148,7 +164,7 @@ public class CourseService {
         }
         return new CourseSummary(c.id, c.name, c.description, c.subjectCode, c.color, c.schoolYear,
                 SchoolYear.label(c.schoolYear), teacherName(c), classroomName(c), open,
-                role == null ? "ADMIN" : role.name());
+                role == null ? "ADMIN" : role.name(), "SCHOOLHUB");
     }
 
     // ── Kurs ──────────────────────────────────────────────────
@@ -245,8 +261,12 @@ public class CourseService {
         Map<Long, List<CourseSubmissionFile>> filesBySubmission = filesOf(mine.values().stream().map(s -> s.id).toList());
         Map<Long, CourseSubmission> mineF = mine;
         Map<Long, Long> countsF = counts;
+        Set<Long> completed = edit ? Set.of() : new java.util.HashSet<>(em.createNativeQuery("""
+                select m.item_id from course_completion m join course_item i on i.id = m.item_id
+                where m.student_id = :student and i.course_id = :course
+                """, Long.class).setParameter("student", me.id).setParameter("course", c.id).getResultList());
         Map<Long, List<ItemDto>> bySection = items.stream()
-                .map(i -> itemDto(i, now, edit, mineF.get(i.id), filesBySubmission, countsF.get(i.id)))
+                .map(i -> itemDto(i, now, edit, mineF.get(i.id), filesBySubmission, countsF.get(i.id), completed.contains(i.id)))
                 .collect(Collectors.groupingBy(ItemDto::sectionId));
         List<SectionDto> sectionDtos = sections.stream()
                 .map(s -> new SectionDto(s.id, s.title, s.position, s.visible, bySection.getOrDefault(s.id, List.of())))
@@ -257,7 +277,7 @@ public class CourseService {
     }
 
     private ItemDto itemDto(CourseItem i, Instant now, boolean teacherView, CourseSubmission mine,
-                            Map<Long, List<CourseSubmissionFile>> files, Long count) {
+                            Map<Long, List<CourseSubmissionFile>> files, Long count, boolean completed) {
         FileInfo file = i.kind == CourseItem.Kind.FILE && i.fileKey != null
                 ? new FileInfo(i.id, i.fileName, i.fileType, i.fileSize == null ? 0 : i.fileSize) : null;
         String state = null;
@@ -271,7 +291,7 @@ public class CourseService {
         }
         return new ItemDto(i.id, i.sectionId, i.kind.name(), i.title, i.description, i.url, i.position, i.visible, i.visibleFrom,
                 i.releasedAt(now), i.dueAt, types(i.allowedTypes), i.maxMb, file, state, my,
-                teacherView && i.kind == CourseItem.Kind.ASSIGNMENT ? (count == null ? 0 : count.intValue()) : null, i.createdAt);
+                teacherView && i.kind == CourseItem.Kind.ASSIGNMENT ? (count == null ? 0 : count.intValue()) : null, i.createdAt, completed || mine != null);
     }
 
     static String stateOf(CourseItem i, CourseSubmission mine, Instant now) {
@@ -522,6 +542,37 @@ public class CourseService {
         Access a = require(i.courseId, me);
         if (!a.canEdit() && !s.studentId.equals(me.id)) throw ApiException.notFound("Diese Datei gibt es nicht.");
         return f;
+    }
+
+    public void setCompletion(Access access, Long itemId, AppUser me, boolean completed) {
+        CourseItem item = visibleItem(access, itemId);
+        if (access.canEdit() || item.kind == CourseItem.Kind.ASSIGNMENT || item.kind == CourseItem.Kind.ANNOUNCEMENT)
+            throw ApiException.badRequest("COMPLETION", "Nur eigene Lernmaterialien können markiert werden.");
+        String sql = completed
+                ? "insert into course_completion (student_id, item_id) values (:student,:item) on conflict do nothing"
+                : "delete from course_completion where student_id = :student and item_id = :item";
+        em.createNativeQuery(sql).setParameter("student", me.id).setParameter("item", itemId).executeUpdate();
+    }
+
+    public List<UpcomingAssignment> assignments(AppUser me) {
+        var items = CourseItem.<CourseItem>list("""
+                select i from CourseItem i, CourseMember m, CourseSection s
+                where m.id.courseId = i.courseId and m.id.userId = ?1 and m.role = ?2
+                  and s.id = i.sectionId and s.visible = true and i.visible = true
+                  and (i.visibleFrom is null or i.visibleFrom <= ?3) and i.kind = ?4
+                order by i.dueAt asc nulls last, i.id
+                """, me.id, CourseMember.Role.STUDENT, time.now(), CourseItem.Kind.ASSIGNMENT);
+        if (items.isEmpty()) return List.of();
+        var courses = Course.<Course>list("id in ?1", items.stream().map(i -> i.courseId).distinct().toList()).stream()
+                .collect(Collectors.toMap(c -> c.id, Function.identity()));
+        var submissions = CourseSubmission.<CourseSubmission>list("studentId = ?1 and itemId in ?2", me.id,
+                items.stream().map(i -> i.id).toList()).stream().collect(Collectors.toMap(s -> s.itemId, Function.identity()));
+        Instant now = time.now();
+        return items.stream().map(i -> {
+            Course c = courses.get(i.courseId);
+            return new UpcomingAssignment(c.id, c.name, c.subjectCode, c.color, i.id, i.title, i.dueAt,
+                    stateOf(i, submissions.get(i.id), now));
+        }).toList();
     }
 
     // ── Für "Heute" ───────────────────────────────────────────

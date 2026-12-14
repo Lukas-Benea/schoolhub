@@ -20,25 +20,55 @@
 }
 
 @if (data(); as d) {
-  @if (!d.untisConnected) {
-    <section class="empty">
-      <sh-icon name="timetable" [size]="32" />
-      <h2>Kein Stundenplan für dieses Konto</h2>
-      <p>Das Admin-Konto ist nicht mit Untis verbunden. Melde dich als Schüler:in oder Lehrkraft an, um einen Stundenplan zu sehen.</p>
-      @if (auth.isAdmin()) {
-        <a class="btn" routerLink="/admin">System-Status ansehen</a>
+  @if (spotlight(); as s) {
+    <article class="board" aria-label="{{ s.label }}">
+      <header>
+        <span>{{ s.label }}</span>
+        <strong class="countdown num">{{ s.when }}</strong>
+      </header>
+      <div class="board-main">
+        <span class="board-time num">{{ hm(s.lesson.start) }}</span>
+        <sh-line [code]="s.lesson.subject.code" [color]="s.lesson.color" size="lg" />
+        <h2>{{ s.lesson.subject.name }}</h2>
+      </div>
+      <dl>
+        <div><dt>Raum</dt><dd class="num" [class.changed]="s.lesson.status === 'ROOM_CHANGE'">{{ roomLine(s.lesson) }}</dd></div>
+        <div><dt>Bis</dt><dd class="num">{{ hm(s.lesson.end) }}</dd></div>
+        <div class="wide"><dt>Lehrkraft</dt><dd [class.changed]="s.lesson.status === 'SUBSTITUTION'">{{ teacherLine(s.lesson, true) }}</dd></div>
+      </dl>
+      @if (s.lesson.status !== 'NORMAL') {
+        <p class="change">{{ s.lesson.statusLabel }}: {{ changeSentence(s.lesson) }}</p>
       }
-    </section>
-  } @else if (!d.lessons.length) {
-    <section class="empty">
-      <sh-icon name="today" [size]="32" />
-      <h2>Keine Stunden in den nächsten Tagen</h2>
-      <p>Vielleicht sind Ferien. Im Stundenplan kannst du andere Wochen ansehen.</p>
-      <a class="btn" routerLink="/stundenplan">Stundenplan öffnen</a>
-    </section>
-  } @else {
-    <div class="layout">
-      <section class="day" aria-label="Tagesablauf">
+      @if (s.lesson.note) {
+        <p class="note"><sh-icon name="note" [size]="16" /> {{ s.lesson.note }}</p>
+      }
+      @if (s.then; as then) {
+        <p class="then">Danach <sh-line [code]="then.subject.code" [color]="then.color" /> um <span class="num">{{ hm(then.start) }}</span> in {{ roomLine(then) }}</p>
+      }
+    </article>
+  }
+
+  <div class="layout">
+    <section class="schedule" aria-label="Tagesablauf">
+      @if (!d.untisConnected) {
+        <section class="empty">
+          <sh-icon name="timetable" [size]="32" />
+          <h2>Kein Stundenplan für dieses Konto</h2>
+          <p>Das Admin-Konto ist nicht mit Untis verbunden. Melde dich als Schüler:in oder Lehrkraft an, um einen Stundenplan zu sehen.</p>
+          @if (auth.isAdmin()) {
+            <a class="btn" routerLink="/admin">System-Status ansehen</a>
+          }
+        </section>
+      } @else if (!d.lessons.length) {
+        <section class="empty">
+          <sh-icon name="today" [size]="32" />
+          <h2>Keine Stunden in den nächsten Tagen</h2>
+          <p>Vielleicht sind Ferien. Im Stundenplan kannst du andere Wochen ansehen.</p>
+          <a class="btn" routerLink="/stundenplan">Stundenplan öffnen</a>
+        </section>
+      }
+      @if (d.lessons.length) {
+        <h2 class="schedule-title">Tagesplan <a routerLink="/stundenplan" [queryParams]="{ datum: d.date }">Stundenplan öffnen</a></h2>
         @if (timeline(); as t) {
           <div class="ribbon" [style.height.px]="t.height">
             @for (h of t.hours; track h.label) {
@@ -77,37 +107,10 @@
             }
           </div>
         }
+      }
       </section>
 
       <aside class="side">
-        @if (spotlight(); as s) {
-          <article class="board" aria-label="{{ s.label }}">
-            <header>
-              <span>{{ s.label }}</span>
-              <strong class="countdown num">{{ s.when }}</strong>
-            </header>
-            <div class="board-main">
-              <span class="board-time num">{{ hm(s.lesson.start) }}</span>
-              <sh-line [code]="s.lesson.subject.code" [color]="s.lesson.color" size="lg" />
-              <h2>{{ s.lesson.subject.name }}</h2>
-            </div>
-            <dl>
-              <div><dt>Raum</dt><dd class="num" [class.changed]="s.lesson.status === 'ROOM_CHANGE'">{{ roomLine(s.lesson) }}</dd></div>
-              <div><dt>Bis</dt><dd class="num">{{ hm(s.lesson.end) }}</dd></div>
-              <div class="wide"><dt>Lehrkraft</dt><dd [class.changed]="s.lesson.status === 'SUBSTITUTION'">{{ teacherLine(s.lesson, true) }}</dd></div>
-            </dl>
-            @if (s.lesson.status !== 'NORMAL') {
-              <p class="change">{{ s.lesson.statusLabel }}: {{ changeSentence(s.lesson) }}</p>
-            }
-            @if (s.lesson.note) {
-              <p class="note"><sh-icon name="note" [size]="16" /> {{ s.lesson.note }}</p>
-            }
-            @if (s.then; as then) {
-              <p class="then">Danach <sh-line [code]="then.subject.code" [color]="then.color" /> um <span class="num">{{ hm(then.start) }}</span> in {{ roomLine(then) }}</p>
-            }
-          </article>
-        }
-
         @if (excuses().length || reminders().length) {
           <section class="list todo" aria-label="Wichtig">
             <h2>Wichtig</h2>
@@ -128,6 +131,18 @@
           </section>
         }
 
+        @if (auth.user()?.role === 'SCHUELER' && (deadlines().length || tasks.pending().length || tasks.localError() || tasks.moodleError())) {
+          <section class="list course-due"><h2>Offene Aufgaben <a routerLink="/abgaben">Alle Aufgaben</a></h2>
+            @for (a of deadlines(); track a.key) {
+              <a class="item" [routerLink]="a.source === 'Moodle' ? ['/abgaben'] : ['/kurse', a.courseId]"
+                [queryParams]="a.source === 'Moodle' ? { aufgabe: a.id } : { inhalt: a.id }">
+                <sh-line [code]="a.code" />
+                <span class="what"><strong>{{ a.title }}</strong><small [class.late]="a.state === 'OVERDUE'">{{ dueRelative(a.due!) }} · {{ a.courseName }}</small></span>
+              </a>
+            } @empty { @if (tasks.pending().length) { <p class="none">{{ tasks.pending().length }} offen, ohne Frist</p> } }
+            @if (tasks.localError() || tasks.moodleError()) { <p class="none">Ein Teil der Aufgaben konnte nicht geladen werden.</p> }
+          </section>
+        }
         @if (courseDue().length) {
           <section class="list course-due" aria-label="Nächste Abgaben in Kursen">
             <h2>Nächste Abgaben <a routerLink="/kurse">Kurse</a></h2>
@@ -171,10 +186,10 @@
           <section class="list homework">
             <h2>Hausübungen <a routerLink="/hausuebungen">Alle</a></h2>
             @for (h of homework().slice(0, 5); track h.id) {
-              <div class="item hw" [class.late]="h.dueDate && h.dueDate < todayIso">
+              <div class="item hw" [class.late]="h.dueDate && h.dueDate < todayIso()">
                 <button type="button" class="hw-check" (click)="doneHomework(h)" [attr.aria-label]="'Erledigt: ' + h.title"></button>
                 <span class="what"><strong>{{ h.title }}</strong>
-                  <small>@if (h.subjectCode) {{{ h.subjectCode }}, }{{ h.dueDate ? (h.dueDate === todayIso ? 'heute' : fmt.weekday(h.dueDate)) : 'ohne Termin' }}</small></span>
+                  <small>@if (h.subjectCode) {{{ h.subjectCode }}, }{{ h.dueDate ? (h.dueDate === todayIso() ? 'heute' : fmt.weekday(h.dueDate)) : 'ohne Termin' }}</small></span>
               </div>
             }
           </section>
@@ -222,7 +237,6 @@
         </p>
       </aside>
     </div>
-  }
 } @else if (!error()) {
   <div class="layout" aria-busy="true">
     <div class="skeleton" style="height: 520px"></div>

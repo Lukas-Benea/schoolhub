@@ -56,17 +56,98 @@ public class MockMoodleGateway implements MoodleGateway {
 
     @Override
     public List<Course> courses(MoodleLogin login, long userId) {
-        if (isTeacher(user(login))) {
-            return List.of(new Course(11, "4BHITM-POS", "4BHITM Programmieren und Software Engineering"),
-                    new Course(15, "4BHITM-ITP", "4BHITM Informationstechnische Projekte"));
-        }
+        List<Course> all = List.of(
+                course(11, "4BHITM-POS", "4BHITM Programmieren und Software Engineering", "Thomas Huber", 0),
+                course(12, "4BHITM-DBI", "4BHITM Datenbanken und Informationssysteme", "Markus Steiner", 0),
+                course(13, "4BHITM-WMC", "4BHITM Web- und Mobile Computing", "Julia Berger", 0),
+                course(14, "4BHITM-D", "4BHITM Deutsch", "Eva Moser", 0),
+                course(15, "4BHITM-ITP", "4BHITM Informationstechnische Projekte", "Thomas Huber", 0),
+                course(16, "4BHITM-E", "4BHITM Englisch", "Katharina Pichler", 0),
+                course(21, "3BHITM-POS", "3BHITM Programmieren und Software Engineering", "Thomas Huber", 1));
+        if (isTeacher(user(login))) return all.stream().filter(c -> c.id() == 11 || c.id() == 15 || c.id() == 21).toList();
+        return all;
+    }
+
+    /** {@code yearsAgo} 0 = laufendes Schuljahr. */
+    private Course course(long id, String shortName, String fullName, String teacher, int yearsAgo) {
+        LocalDate t = today();
+        int start = (t.getMonthValue() >= 9 ? t.getYear() : t.getYear() - 1) - yearsAgo;
+        Instant from = LocalDate.of(start, 9, 1).atStartOfDay(VIENNA).toInstant();
+        Instant to = LocalDate.of(start + 1, 7, 10).atStartOfDay(VIENNA).toInstant();
+        return new Course(id, shortName, fullName, from, to, "<p>Kursunterlagen für " + shortName + ".</p>", List.of(teacher));
+    }
+
+    @Override
+    public List<at.schoolhub.moodle.MoodleModels.Section> contents(MoodleLogin login, long courseId) {
+        Course c = courses(login, 0).stream().filter(x -> x.id() == courseId).findFirst()
+                .orElseThrow(() -> new MoodleException(MoodleException.Kind.NOT_ALLOWED, "Kein Zugriff auf diesen Kurs."));
+        String code = c.shortName().substring(c.shortName().indexOf('-') + 1);
+        long base = courseId * 100;
+        List<at.schoolhub.moodle.MoodleModels.Module> general = List.of(
+                module(base + 1, "forum", "Ankündigungen", null, List.of(), null),
+                module(base + 2, "resource", "Kursinformation " + code, null, List.of(file("Kursinformation " + code + ".pdf", 3)), null),
+                module(base + 3, "url", "Digitales Schulbuch", null, List.of(), "https://www.digi4school.at/"));
+        List<at.schoolhub.moodle.MoodleModels.Module> topic = new java.util.ArrayList<>(List.of(
+                module(base + 11, "label", "Hinweis", "<p>Bitte vor der nächsten Stunde die Folien durchsehen.</p>", List.of(), null),
+                module(base + 12, "resource", "Folien Kapitel 3", null, List.of(file("Folien Kapitel 3.pdf", 1)), null),
+                module(base + 13, "folder", "Beispiele", null,
+                        List.of(file("Beispiel 1.pdf", 2), file("Beispiel 2.pdf", 4)), null),
+                module(base + 14, "page", "Lernziele", "<p>Ihr könnt die Inhalte erklären und an Beispielen anwenden.</p>", List.of(), null)));
+        assignments(login, List.of(courseId)).forEach(a ->
+                topic.add(new at.schoolhub.moodle.MoodleModels.Module(a.cmid(), a.id(), "assign", a.name(),
+                        "https://moodle.example/mod/assign/view.php?id=" + a.cmid(), a.introHtml(), true, List.of(), null, null)));
         return List.of(
-                new Course(11, "4BHITM-POS", "4BHITM Programmieren und Software Engineering"),
-                new Course(12, "4BHITM-DBI", "4BHITM Datenbanken und Informationssysteme"),
-                new Course(13, "4BHITM-WMC", "4BHITM Web- und Mobile Computing"),
-                new Course(14, "4BHITM-D", "4BHITM Deutsch"),
-                new Course(15, "4BHITM-ITP", "4BHITM Informationstechnische Projekte"),
-                new Course(16, "4BHITM-E", "4BHITM Englisch"));
+                new at.schoolhub.moodle.MoodleModels.Section(base, 0, "Allgemeines", true, null, general),
+                new at.schoolhub.moodle.MoodleModels.Section(base + 1, 1, "Kapitel 3", true,
+                        "<p>Aktuelles Kapitel mit Unterlagen und Übungen.</p>", topic),
+                new at.schoolhub.moodle.MoodleModels.Section(base + 2, 2, "Kapitel 4", true, null, List.of()));
+    }
+
+    private static at.schoolhub.moodle.MoodleModels.Module module(long cmid, String mod, String name, String desc,
+                                                                  List<at.schoolhub.moodle.MoodleModels.ModuleFile> files, String external) {
+        return new at.schoolhub.moodle.MoodleModels.Module(cmid, cmid, mod, name, "https://moodle.example/mod/" + mod + "/view.php?id=" + cmid,
+                desc, true, files, external, null);
+    }
+
+    private at.schoolhub.moodle.MoodleModels.ModuleFile file(String name, int daysAgo) {
+        return new at.schoolhub.moodle.MoodleModels.ModuleFile(name, "/", "https://moodle.example/webservice/pluginfile.php/1/" + name,
+                2048, "application/pdf", today().minusDays(daysAgo).atTime(9, 0).atZone(VIENNA).toInstant());
+    }
+
+    @Override
+    public String pageContent(MoodleLogin login, long courseId, long cmid) {
+        user(login);
+        return "<h3>Lernziele</h3><p>Ihr könnt die Inhalte von Kapitel 3 erklären und an Beispielen anwenden.</p>"
+                + "<ul><li>Begriffe sicher verwenden</li><li>Beispiele selbst lösen</li></ul>";
+    }
+
+    @Override
+    public List<at.schoolhub.moodle.MoodleModels.ForumDiscussion> discussions(MoodleLogin login, long forumId) {
+        user(login);
+        Instant d = today().minusDays(3).atTime(10, 15).atZone(VIENNA).toInstant();
+        return List.of(
+                new at.schoolhub.moodle.MoodleModels.ForumDiscussion(forumId * 10 + 1, "Willkommen im neuen Schuljahr", "Thomas Huber",
+                        d.minusSeconds(86400L * 60), d.minusSeconds(86400L * 60), 0, "<p>Hier findet ihr alle Unterlagen.</p>", true),
+                new at.schoolhub.moodle.MoodleModels.ForumDiscussion(forumId * 10 + 2, "Termin für den nächsten Test", "Thomas Huber",
+                        d, d, 2, "<p>Der Test ist nächste Woche Dienstag.</p>", false));
+    }
+
+    @Override
+    public List<at.schoolhub.moodle.MoodleModels.ForumPost> posts(MoodleLogin login, long discussionId) {
+        user(login);
+        Instant d = today().minusDays(3).atTime(10, 15).atZone(VIENNA).toInstant();
+        return List.of(
+                new at.schoolhub.moodle.MoodleModels.ForumPost(discussionId * 10, 0, "Termin für den nächsten Test", "Thomas Huber", d,
+                        "<p>Der Test ist nächste Woche Dienstag.</p>"),
+                new at.schoolhub.moodle.MoodleModels.ForumPost(discussionId * 10 + 1, discussionId * 10, "Re: Termin", "Mia Gruber",
+                        d.plusSeconds(3600), "<p>Kommen Streams auch dran?</p>"));
+    }
+
+    @Override
+    public at.schoolhub.moodle.MoodleModels.Download download(MoodleLogin login, at.schoolhub.moodle.MoodleModels.ModuleFile file) {
+        user(login);
+        return new at.schoolhub.moodle.MoodleModels.Download(file.name(), "application/pdf",
+                at.schoolhub.untis.mock.MiniPdf.page(file.name().replace(".pdf", ""), List.of("Demo-Datei aus dem Beispiel-Moodle.")));
     }
 
     @Override

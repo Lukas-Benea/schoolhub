@@ -127,7 +127,8 @@ schoolhub/
 | **course** | id, school, school_year (Startjahr, 2026 = 2026/27), name, description, subject_code, color, owner_id, classroom_id |
 | **course_member** | (course_id, user_id), role (`TEACHER`/`STUDENT`) – beim Anlegen aus der Klasse übernommen, bleibt über das Schuljahr hinaus |
 | **course_section** | id, course_id, title, position, visible |
-| **course_item** | id, course_id, section_id, kind (`FILE`/`ASSIGNMENT`/`TEXT`/`LINK`), title, description, url, position, visible (false = Entwurf), visible_from, due_at, allowed_types, max_mb, file_* (bei Dateien) |
+| **course_item** | id, course_id, section_id, kind (`FILE`/`ASSIGNMENT`/`TEXT`/`LINK`/`ANNOUNCEMENT`), title, description, url, position, visible (false = Entwurf), visible_from, due_at, allowed_types, max_mb, file_* (bei Dateien) |
+| **course_completion** | student_id, item_id (gemeinsamer Primärschlüssel für abgehakte Materialien) |
 | **course_submission** | id, item_id, student_id, submitted_at, status (`SUBMITTED`/`LATE`) – eine je Aufgabe und Person |
 | **course_submission_file** | id, submission_id, original_name, content_type, size_bytes, storage_key |
 
@@ -248,7 +249,7 @@ Fremde Klassenräume antworten mit **404** (nicht 403), damit ihre IDs nicht err
 | GET | `/api/grades/me` | eigene freigegebene Noten (Schüler:innen) |
 | GET | `/api/absences/stats` | Fehlstunden pro Fach im laufenden Semester |
 | GET/POST, PUT/DELETE | `/api/homework`, `/api/homework/{id}` | Hausübungen (`?all=true` inkl. erledigter) |
-| GET | `/api/rooms/free?date=` | Raumbelegung pro Stunde |
+| GET | `/api/rooms/free?date=` | Raumintervalle, Tagesraster, Datenstand, Quelle und Schulzeitzone. Fehlende Raumpläne haben `known=false`. |
 | POST | `/api/chats/{id}/polls` | Umfrage starten |
 | POST | `/api/polls/{messageId}/vote`, `…/close` | abstimmen (Liste, leer = zurückziehen) / beenden |
 | GET/POST/DELETE | `/api/ical` | Abo-Link anzeigen / neu erzeugen / löschen |
@@ -272,6 +273,8 @@ Fremde Klassenräume antworten mit **404** (nicht 403), damit ihre IDs nicht err
 | POST/DELETE | `/api/courses/{id}/items/{iid}/submission` | eigene Abgabe (multipart `files`) / zurückziehen |
 | GET | `/api/courses/{id}/items/{iid}/submissions` | Abgabenliste (Lehrkraft) |
 | GET | `/api/course-files/{fid}` | Datei einer Abgabe (Lehrkraft oder eigene) |
+| GET | `/api/courses/assignments` | Sichtbare Kursaufgaben mit dem persönlichen Abgabestatus |
+| PUT | `/api/courses/{id}/items/{iid}/completion` | Lernmaterial für die angemeldete Person abhaken oder wieder öffnen |
 | GET | `/api/courses/upcoming`, `/api/courses/recent-files` | für „Heute“ |
 | GET | `/api/timetable/element?type=klasse\|lehrer\|raum&name=&from=&to=` | fremder Stundenplan (15 min Cache je Woche und Element) |
 
@@ -321,7 +324,7 @@ Client ──POST /api/chats/{id}/messages► ChatResource ──(nach Commit)�
 - **Schnittstelle:** Moodle-Web-Services wie in der Moodle-App: Token über `/login/token.php?service=moodle_mobile_app`, dann `core_webservice_get_site_info`, `core_enrol_get_users_courses`, `mod_assign_get_assignments`, `mod_assign_get_submission_status`, Upload über `/webservice/upload.php` in den Entwurfsbereich, `mod_assign_save_submission`, `mod_assign_submit_for_grading`.
 - **Anmeldung:** Das Passwort wird nicht gespeichert, nur der Token (verschlüsselt). Bei Microsoft-Login kopiert man den Schlüssel aus Moodle (Profil → Einstellungen → Sicherheitsschlüssel).
 - **Abgeben in zwei Schritten:** Hochladen speichert einen Entwurf; die endgültige Abgabe verlangt im Backend `confirmed: true` und im Frontend einen Dialog mit Häkchen (plus Eigenständigkeitserklärung, falls die Aufgabe sie fordert).
-- **Cache:** Aufgabenliste inkl. Abgabestand höchstens alle 15 Minuten (nur Aufgaben mit Frist in −45 … +120 Tagen); nach eigenem Upload oder Abgabe sofort neu.
+- **Cache:** Aufgabenliste inkl. Abgabestand höchstens alle 15 Minuten; nach eigenem Upload oder Abgabe sofort neu.
 - **Kalender:** Fristen erscheinen als Quelle `MOODLE`; bereits abgegebene sind als `done` markiert und erinnern nicht mehr.
 
 ## Push & PWA (Stufe 7)

@@ -31,7 +31,6 @@ import org.jboss.resteasy.reactive.multipart.FileUpload;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -51,11 +50,13 @@ import java.util.stream.Collectors;
 public class MoodleService {
 
     static final String CACHE_KEY = "moodle:assignments";
-    /** Abgabestand wird nur für Aufgaben in diesem Fenster geladen (spart Anfragen an Moodle). */
-    static final int PAST_DAYS = 45;
-    static final int FUTURE_DAYS = 120;
     private static final TypeReference<List<CachedAssignment>> LIST = new TypeReference<>() {
     };
+    private static final TypeReference<List<Course>> COURSES = new TypeReference<>() {
+    };
+    private static final TypeReference<List<MoodleModels.Section>> SECTIONS = new TypeReference<>() {
+    };
+    static final String COURSES_KEY = "moodle:courses";
 
     @Inject
     MoodleGatewaySelector moodle;
@@ -108,13 +109,13 @@ public class MoodleService {
             a.connectedAt = Instant.now();
             a.persist();
         });
-        cache.evict(me.id, CACHE_KEY);
+        cache.evictMoodle(me.id);
         return status(me);
     }
 
     public void disconnect(AppUser me) {
         QuarkusTransaction.requiringNew().run(() -> MoodleAccount.deleteById(me.id));
-        cache.evict(me.id, CACHE_KEY);
+        cache.evictMoodle(me.id);
     }
 
     public boolean connected(Long userId) {
@@ -186,6 +187,7 @@ public class MoodleService {
             return null;
         });
         cache.evict(me.id, CACHE_KEY);
+        cache.evict(me.id, "moodle:contents:" + before.assignment().courseId());
         return detail(me, assignmentId);
     }
 
@@ -206,12 +208,171 @@ public class MoodleService {
             return null;
         });
         cache.evict(me.id, CACHE_KEY);
+        cache.evict(me.id, "moodle:contents:" + before.assignment().courseId());
         return detail(me, assignmentId);
     }
 
     // ── intern ────────────────────────────────────────────────
 
     record Account(MoodleLogin login, long moodleUserId, String siteName, String baseUrl) {
+    }
+
+    // ── Kurse ─────────────────────────────────────────────────
+
+    /** Eigene Moodle-Kurse (15 Minuten im Cache). */
+    public List<Course> courses(AppUser me) {
+        Account acc = account(me.id);
+        return call(() -> cache.get(me.id, COURSES_KEY, cache.timetableTtl(), COURSES,
+                () -> moodle.get().courses(acc.login(), acc.moodleUserId())).value());
+    }
+
+    /**
+     * Schuljahr eines Moodle-Kurses. Reihenfolge: Schuljahr im Kursnamen ("2025/26", "2627"), Klasse im Namen
+     * ("1BHITM" bei eigenem Jahrgang 4 → drei Jahre zurück), Enddatum in Moodle, sonst das laufende Schuljahr.
+     */
+    public int schoolYearOf(Course c, AppUser me) {
+        int current = at.schoolhub.course.SchoolYear.of(time.today());
+        Integer grade = me.role == Role.SCHUELER ? at.schoolhub.course.SchoolYear.gradeOf(me.klasse) : null;
+        Integer byName = at.schoolhub.course.SchoolYear.fromCourseName(c.fullName() + " " + c.shortName(), current, grade);
+        if (byName != null) return byName;
+        if (c.endDate() == null) return current;
+        LocalDate end = c.endDate().atZone(time.zone()).toLocalDate();
+        LocalDate currentStart = LocalDate.of(current, 9, 1);
+        return end.isBefore(currentStart) ? at.schoolhub.course.SchoolYear.of(end) : current;
+    }
+
+    public MoodleDtos.MoodleCourseDto course(AppUser me, long courseId) {
+        Account acc = account(me.id);
+        Course c = courses(me).stream().filter(x -> x.id() == courseId).findFirst()
+                .orElseThrow(() -> ApiException.notFound("Diesen Moodle-Kurs gibt es nicht oder du bist nicht eingeschrieben."));
+        UntisCache.Cached<List<MoodleModels.Section>> sections = sections(me.id, acc, courseId);
+        boolean student = me.role == Role.SCHUELER;
+        Map<Long, AssignmentDto> byAssignment = listQuietly(me).stream()
+                .collect(Collectors.toMap(AssignmentDto::id, Function.identity(), (a, b) -> a));
+        List<MoodleDtos.SectionDto> out = new ArrayList<>();
+        for (MoodleModels.Section s : sections.value()) {
+            if (!s.visible()) continue;
+            List<MoodleDtos.ModuleDto> mods = new ArrayList<>();
+            for (MoodleModels.Module m : s.modules()) {
+                if (!m.visible()) continue;
+                List<MoodleDtos.ModuleFileDto> files = new ArrayList<>();
+                for (int i = 0; i < m.files().size(); i++) {
+                    MoodleModels.ModuleFile f = m.files().get(i);
+                    files.add(new MoodleDtos.ModuleFileDto(i, f.name(), f.path(), f.size(), f.mimeType(), f.modified()));
+                }
+                boolean assign = "assign".equals(m.modName());
+                mods.add(new MoodleDtos.ModuleDto(m.cmid(), m.modName(), m.name(), m.descriptionHtml(), m.url(),
+                        safeExternal(m.externalUrl()), files, assign ? m.instance() : null,
+                        assign ? byAssignment.get(m.instance()) : null, m.completionState()));
+            }
+            // Leere Abschnitte ohne Text (Moodle legt viele "Thema 7" usw. an) weglassen
+            if (mods.isEmpty() && (s.summaryHtml() == null || s.summaryHtml().isBlank()) && s.number() > 0) continue;
+            out.add(new MoodleDtos.SectionDto(s.id(), s.number(), s.name().isBlank() ? "Abschnitt " + s.number() : s.name(),
+                    s.summaryHtml(), mods));
+        }
+        int year = schoolYearOf(c, me);
+        return new MoodleDtos.MoodleCourseDto(c.id(), c.shortName(), c.fullName(), c.summaryHtml(), c.teachers(), year,
+                at.schoolhub.course.SchoolYear.label(year), acc.baseUrl() + "/course/view.php?id=" + c.id(), acc.siteName(),
+                out, sections.fetchedAt());
+    }
+
+    /** Ein Inhalt mit Umfeld (Abschnitt, vorheriger/nächster Inhalt) – für die Inhaltsseite. */
+    public MoodleDtos.ActivityDto activity(AppUser me, long courseId, long cmid) {
+        MoodleDtos.MoodleCourseDto c = course(me, courseId);
+        List<MoodleDtos.NavItem> order = new ArrayList<>();
+        MoodleDtos.SectionDto section = null;
+        MoodleDtos.ModuleDto module = null;
+        for (MoodleDtos.SectionDto s : c.sections()) {
+            for (MoodleDtos.ModuleDto m : s.modules()) {
+                if ("label".equals(m.modName())) continue;
+                order.add(new MoodleDtos.NavItem(m.cmid(), m.name(), m.modName()));
+                if (m.cmid() == cmid) {
+                    section = s;
+                    module = m;
+                }
+            }
+        }
+        if (module == null) throw ApiException.notFound("Diesen Inhalt gibt es in diesem Kurs nicht.");
+        int i = order.stream().map(MoodleDtos.NavItem::cmid).toList().indexOf(cmid);
+        Account acc = account(me.id);
+        String page = null;
+        List<MoodleDtos.DiscussionDto> discussions = null;
+        long instance = instanceOf(me.id, acc, courseId, cmid);
+        if ("page".equals(module.modName())) {
+            page = call(() -> cache.get(me.id, "moodle:page:" + cmid, cache.timetableTtl(), new TypeReference<String>() {
+            }, () -> {
+                String html = moodle.get().pageContent(acc.login(), courseId, cmid);
+                return html == null ? "" : html;
+            }).value());
+        } else if ("forum".equals(module.modName())) {
+            discussions = forum(me.id, acc, instance).stream().map(d -> new MoodleDtos.DiscussionDto(d.id(), d.subject(), d.author(),
+                    d.created(), d.modified(), d.replies(), d.messageHtml(), d.pinned())).toList();
+        }
+        return new MoodleDtos.ActivityDto(c.id(), c.fullName(), c.schoolYear(), section.id(), section.name(), module,
+                i > 0 ? order.get(i - 1) : null, i < order.size() - 1 ? order.get(i + 1) : null, page, discussions);
+    }
+
+    /** Beiträge einer Diskussion – nur, wenn sie zum Forum dieses Inhalts gehört. */
+    public List<MoodleDtos.PostDto> discussion(AppUser me, long courseId, long cmid, long discussionId) {
+        MoodleDtos.ActivityDto a = activity(me, courseId, cmid);
+        if (a.discussions() == null || a.discussions().stream().noneMatch(d -> d.id() == discussionId)) {
+            throw ApiException.notFound("Diese Diskussion gibt es nicht.");
+        }
+        Account acc = account(me.id);
+        return call(() -> cache.get(me.id, "moodle:posts:" + discussionId, cache.timetableTtl(),
+                new TypeReference<List<MoodleModels.ForumPost>>() {
+                }, () -> moodle.get().posts(acc.login(), discussionId)).value()).stream()
+                .map(p -> new MoodleDtos.PostDto(p.id(), p.parentId(), p.subject(), p.author(), p.created(), p.messageHtml()))
+                .toList();
+    }
+
+    private List<MoodleModels.ForumDiscussion> forum(Long userId, Account acc, long forumId) {
+        return call(() -> cache.get(userId, "moodle:forum:" + forumId, cache.timetableTtl(),
+                new TypeReference<List<MoodleModels.ForumDiscussion>>() {
+                }, () -> moodle.get().discussions(acc.login(), forumId)).value());
+    }
+
+    private long instanceOf(Long userId, Account acc, long courseId, long cmid) {
+        return sections(userId, acc, courseId).value().stream().flatMap(s -> s.modules().stream())
+                .filter(m -> m.cmid() == cmid).findFirst().map(MoodleModels.Module::instance).orElse(0L);
+    }
+
+    /** Datei aus einem Kursinhalt – nur Dateien, die Moodle für genau diesen Inhalt gemeldet hat. */
+    public MoodleModels.Download file(AppUser me, long courseId, long cmid, int index) {
+        Account acc = account(me.id);
+        if (courses(me).stream().noneMatch(x -> x.id() == courseId)) throw ApiException.notFound("Diesen Moodle-Kurs gibt es nicht.");
+        MoodleModels.ModuleFile f = sections(me.id, acc, courseId).value().stream()
+                .filter(MoodleModels.Section::visible)
+                .flatMap(s -> s.modules().stream()).filter(m -> m.cmid() == cmid && m.visible())
+                .findFirst().filter(m -> index >= 0 && index < m.files().size()).map(m -> m.files().get(index))
+                .orElseThrow(() -> ApiException.notFound("Diese Datei gibt es nicht."));
+        return call(() -> moodle.get().download(acc.login(), f));
+    }
+
+    private UntisCache.Cached<List<MoodleModels.Section>> sections(Long userId, Account acc, long courseId) {
+        return call(() -> cache.get(userId, "moodle:contents:" + courseId, cache.timetableTtl(), SECTIONS,
+                () -> moodle.get().contents(acc.login(), courseId)));
+    }
+
+    private static final java.util.regex.Pattern LEADING_CODE =
+            java.util.regex.Pattern.compile("^([A-ZÄÖÜ][A-ZÄÖÜ0-9]{0,6})(?=[\\s_\\-]|$)");
+
+    /**
+     * Fachkürzel eines Moodle-Kurses: "AM 3BHITM …" → AM, "MEDPR_1BHITM_…" → MEDPR, "4BHITM-POS" → POS. Sonst null.
+     */
+    public static String subjectCodeOf(Course c) {
+        java.util.regex.Matcher m = LEADING_CODE.matcher(c.fullName().strip());
+        if (m.find()) return m.group(1);
+        String s = c.shortName();
+        String tail = s.contains("-") ? s.substring(s.lastIndexOf('-') + 1).strip() : "";
+        return tail.matches("^[A-Za-z][A-Za-z0-9]{0,5}$") ? tail.toUpperCase(java.util.Locale.ROOT) : null;
+    }
+
+    /** Externe Links nur mit http(s) – kein javascript: o. Ä. */
+    static String safeExternal(String url) {
+        if (url == null) return null;
+        String u = url.strip();
+        return u.startsWith("https://") || u.startsWith("http://") ? u : null;
     }
 
     private static final Comparator<AssignmentDto> ORDER = Comparator
@@ -236,14 +397,11 @@ public class MoodleService {
         List<Course> courses = g.courses(acc.login(), acc.moodleUserId());
         Map<Long, Course> byId = courses.stream().collect(Collectors.toMap(Course::id, Function.identity(), (a, b) -> a));
         List<Assignment> assignments = g.assignments(acc.login(), courses.stream().map(Course::id).toList());
-        Instant now = time.now();
-        Instant from = now.minus(Duration.ofDays(PAST_DAYS));
-        Instant to = now.plus(Duration.ofDays(FUTURE_DAYS));
         List<CachedAssignment> out = new ArrayList<>();
+        var seen = new java.util.HashSet<Long>();
         for (Assignment a : assignments) {
+            if (!seen.add(a.id())) continue;
             Course c = byId.get(a.courseId());
-            boolean inWindow = a.dueDate() == null || (a.dueDate().isAfter(from) && a.dueDate().isBefore(to));
-            if (!inWindow) continue;
             Submission s = g.submission(acc.login(), a.id());
             out.add(new CachedAssignment(a, c == null ? "" : c.shortName(), c == null ? "" : c.fullName(), s.status(),
                     s.graded(), s.gradeText(), s.files().size(), s.modified()));
@@ -253,7 +411,7 @@ public class MoodleService {
 
     private CachedAssignment find(Long userId, Account acc, long assignmentId) {
         return cached(userId, acc).value().stream().filter(c -> c.assignment().id() == assignmentId).findFirst()
-                .orElseThrow(() -> ApiException.notFound("Diese Aufgabe gibt es nicht (oder sie liegt außerhalb des angezeigten Zeitraums)."));
+                .orElseThrow(() -> ApiException.notFound("Diese Aufgabe gibt es nicht."));
     }
 
     AssignmentDto dto(CachedAssignment c, String baseUrl, boolean student) {

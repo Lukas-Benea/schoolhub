@@ -38,7 +38,7 @@ export class CalendarPage {
   readonly neu = input<string>();
   readonly datum = input<string>();
 
-  protected readonly view = signal<View>('MONTH');
+  protected readonly view = signal<View>(window.matchMedia('(max-width: 600px)').matches ? 'LIST' : 'MONTH');
   protected readonly anchor = signal(todayIso());
   protected readonly selected = signal(todayIso());
   protected readonly events = signal<CalendarEvent[]>([]);

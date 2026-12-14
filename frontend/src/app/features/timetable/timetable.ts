@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
+import { PwaService } from '../../core/pwa.service';
 import { Api } from '../../core/api.service';
 import { CourseUpcoming, Lesson, MetaUnit, TimetableElementType, TimetableMeta, TimetableResponse } from '../../core/api.types';
 import { addDays, fmt, hm, isoWeek, mondayOf, parseIso, todayIso } from '../../core/dates';
@@ -56,6 +57,7 @@ export const TYPE_LABEL: Record<TimetableElementType, string> = { klasse: 'Klass
 })
 export class TimetablePage {
   private readonly api = inject(Api);
+  private readonly connectivity = inject(PwaService);
   private readonly router = inject(Router);
 
   /** Query-Parameter: ?datum=2026-11-23&stunde=<key> */
@@ -159,10 +161,11 @@ export class TimetablePage {
       const inGrid = ofDay.filter((l) => l.unit !== null);
       const placed = placeLessons(inGrid, grid);
       const covered = new Set<number>();
-      for (const p of placed) {
-        if (p.lessons.every((l) => l.status === 'CANCELLED')) continue;
-        for (let r = p.row; r < p.row + p.span; r++) covered.add(r);
-      }
+      grid.forEach((unit, row) => {
+        if (ofDay.some(l => l.status !== 'CANCELLED' && hm(l.start) < hm(unit.end) && hm(l.end) > hm(unit.start))) {
+          covered.add(row);
+        }
+      });
       return {
         date,
         isToday: date === today,
@@ -341,6 +344,7 @@ export class TimetablePage {
         this.loading.set(false);
       },
       error: (e) => {
+        if (key !== this.loadedWeek) return;
         this.loading.set(false);
         this.loadedWeek = null;
         this.data.set(null);
@@ -432,7 +436,7 @@ export class TimetablePage {
   }
 
   protected isRoomCell(c: DayColumn, row: number): boolean {
-    return this.singleRoom() && !c.covered.has(row);
+    return this.singleRoom() && this.connectivity.online() && !this.loading() && !this.data()?.stale && !c.covered.has(row);
   }
 
   /** Fällige Kurs-Aufgaben im Fach der Stunde, ab dem Tag der Stunde für eine Woche. */

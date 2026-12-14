@@ -1,4 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { errorMessage } from './errors';
 import { Api } from './api.service';
 import { AuthService } from './auth.service';
 import { ClassroomSummary } from './api.types';
@@ -7,6 +9,8 @@ import { ClassroomSummary } from './api.types';
 @Injectable({ providedIn: 'root' })
 export class ClassroomStore {
   private readonly api = inject(Api);
+  private request?: Subscription;
+  readonly error = signal('');
   readonly list = signal<ClassroomSummary[] | null>(null);
   readonly unread = computed(() => (this.list() ?? []).reduce((sum, c) => sum + c.unreadCount, 0));
 
@@ -15,7 +19,11 @@ export class ClassroomStore {
   }
 
   refresh(): void {
-    this.api.classrooms().subscribe({ next: (l) => this.list.set(l), error: () => undefined });
+    this.request?.unsubscribe();
+    this.request = this.api.classrooms().subscribe({
+      next: rows => { this.list.set(rows); this.error.set(''); },
+      error: e => this.error.set(errorMessage(e)),
+    });
   }
 
   /** Lokal auf "gelesen" setzen, ohne neu zu laden. */
@@ -24,6 +32,8 @@ export class ClassroomStore {
   }
 
   clear(): void {
+    this.request?.unsubscribe();
+    this.error.set('');
     this.list.set(null);
   }
 }

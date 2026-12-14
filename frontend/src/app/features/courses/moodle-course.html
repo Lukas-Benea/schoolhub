@@ -1,0 +1,146 @@
+<nav class="crumbs" aria-label="Brotkrümel">
+  <a routerLink="/kurse" [queryParams]="course() ? { jahr: course()!.schoolYear } : {}">Kurse</a>
+  @if (course(); as c) {
+    <sh-icon name="right" [size]="14" />
+    @if (activeSection(); as s) {
+      <a [routerLink]="[]" [queryParams]="{ abschnitt: null, inhalt: null }" queryParamsHandling="merge" class="ellipsis" [title]="c.fullName">{{ c.fullName }}</a>
+      <sh-icon name="right" [size]="14" />
+      <span class="ellipsis" aria-current="page" [title]="s.name">{{ s.name }}</span>
+    } @else {
+      <span class="ellipsis" aria-current="page" [title]="c.fullName">{{ c.fullName }}</span>
+    }
+  }
+</nav>
+
+@if (error() && !course()) {
+  <section class="empty">
+    <h1>{{ notConnected() ? 'Moodle ist nicht verbunden' : 'Kurs konnte nicht geladen werden' }}</h1>
+    <p>{{ notConnected() ? 'Verbinde dein Moodle-Konto unter „Abgaben“, dann erscheinen deine Moodle-Kurse hier.' : error() }}</p>
+    <a class="btn" [routerLink]="notConnected() ? '/abgaben' : '/kurse'">{{ notConnected() ? 'Moodle verbinden' : 'Zu allen Kursen' }}</a>
+  </section>
+}
+
+@if (course(); as c) {
+  <header class="head">
+    <sh-line [code]="subjectCode() ?? c.shortName.slice(0, 3).toUpperCase()" size="lg" />
+    <div class="head-text">
+      <h1>{{ c.fullName }}</h1>
+      <p class="meta">
+        @if (c.teachers.length) { <span class="ellipsis" [title]="c.teachers.join(', ')">{{ c.teachers.join(', ') }}</span> }
+        <span>Schuljahr {{ c.schoolYearLabel }}</span>
+        <span class="source"><sh-icon name="link" [size]="14" /> aus {{ c.siteName || 'Moodle' }}</span>
+      </p>
+    </div>
+    <div class="head-actions">
+      <a class="btn" [href]="c.moodleUrl" target="_blank" rel="noopener noreferrer">In Moodle öffnen</a>
+    </div>
+  </header>
+
+  @if (c.summaryHtml) { <details class="course-description"><summary>Kursinfo</summary><div [innerHTML]="c.summaryHtml"></div></details> }
+  <div class="course-overview">
+    @if (progress().total) {
+      <section><h2>Dein Fortschritt</h2><strong>{{ progress().done }} von {{ progress().total }}</strong>
+        <progress aria-label="In Moodle abgeschlossene Aktivitäten" [value]="progress().done" [max]="progress().total"></progress></section>
+    }
+    @if (deadlines().length) {
+      <section><h2>Abgabefristen</h2>@for (m of deadlines(); track m.cmid) {
+        <a [routerLink]="['/kurse', 'moodle', c.id, 'inhalt', m.cmid]">{{ m.name }} <small>{{ due(m.assignment!.dueDate!) }}</small></a>
+      }</section>
+    }
+  </div>
+  @if (error()) {
+    <p class="alert" role="alert">{{ error() }} <button type="button" class="btn small" (click)="error.set(null)">OK</button></p>
+  }
+
+  <div class="layout">
+    <aside class="toc" [class.open]="tocOpen()">
+      <button type="button" class="toc-toggle" (click)="tocOpen.set(!tocOpen())" [attr.aria-expanded]="tocOpen()" aria-controls="toc-list">
+        <span>Abschnitte <small>{{ c.sections.length }}</small></span>
+        <sh-icon [name]="tocOpen() ? 'up' : 'down'" [size]="16" />
+      </button>
+      <ol id="toc-list">
+        @for (s of c.sections; track s.id) {
+          <li>
+            <a [routerLink]="[]" [queryParams]="{ abschnitt: s.id, inhalt: null }" queryParamsHandling="merge" (click)="tocOpen.set(false)"
+              [class.active]="activeSectionId() === s.id" [title]="s.name">
+              <span class="ellipsis">{{ s.name }}</span>
+            </a>
+          </li>
+        }
+      </ol>
+    </aside>
+
+    <div class="sections">
+      @for (s of c.sections; track s.id) {
+        <section class="section" [id]="'section-' + s.id">
+          <header class="section-head">
+            <button type="button" class="section-toggle" (click)="toggleSection(s)" [attr.aria-expanded]="isOpen(s)" [attr.aria-controls]="'body-' + s.id">
+              <sh-icon [name]="isOpen(s) ? 'down' : 'right'" [size]="18" />
+              <h2 class="ellipsis" [title]="s.name">{{ s.name }}</h2>
+              <span class="count">{{ s.modules.length }}</span>
+            </button>
+          </header>
+          <div class="section-body" [id]="'body-' + s.id" [class.collapsed]="!isOpen(s)" [attr.inert]="!isOpen(s) ? '' : null">
+            <div class="section-inner">
+              @if (s.summaryHtml) { <div class="html summary" [innerHTML]="s.summaryHtml"></div> }
+              <ul class="items">
+                @for (m of s.modules; track m.cmid) {
+                  @let open = expanded() === m.cmid;
+                  <li class="item" [id]="'mod-' + m.cmid" [class.ASSIGNMENT]="m.modName === 'assign'" [class.open]="open">
+                    @if (m.modName === 'label') {
+                      <div class="html label-text" [innerHTML]="m.descriptionHtml"></div>
+                    } @else {
+                      <div class="item-row">
+                        <span class="kind" aria-hidden="true"><sh-icon [name]="icon(m)" [size]="18" /></span>
+                        <a class="main" [routerLink]="['/kurse', 'moodle', c.id, 'inhalt', m.cmid]" [title]="m.name">
+                          <strong class="ellipsis">{{ m.name }}</strong>
+                          <small class="ellipsis" [class.late]="m.assignment?.state === 'OVERDUE'">
+                            @switch (m.modName) {
+                              @case ('resource') { {{ m.files[0] ? fileMeta(m.files[0]) : 'Datei' }} }
+                              @case ('folder') { Verzeichnis, {{ m.files.length }} {{ m.files.length === 1 ? 'Datei' : 'Dateien' }} }
+                              @case ('url') { Link, {{ host(m.externalUrl ?? m.moodleUrl) }} }
+                              @case ('assign') {
+                                @if (m.assignment; as a) {
+                                  @if (a.dueDate) { Fällig {{ due(a.dueDate) }}@if (a.state === 'OPEN' || a.state === 'DRAFT' || a.state === 'OVERDUE') {, {{ rel(a.dueDate) }}} } @else { Aufgabe ohne Frist }
+                                } @else { Aufgabe }
+                              }
+                              @default { {{ kindLabel(m) }} }
+                            }
+                          </small>
+                        </a>
+                        <span class="side">
+                          @if (m.completionState != null) {
+                            <span class="tag">{{ m.completionState === 0 ? 'Ausstehend' : m.completionState === 3 ? 'Nicht bestanden' : 'Abgeschlossen' }}</span>
+                          }
+                          @if (m.assignment; as a) {
+                            <span class="state" [class]="stateClass(a.state)"><i aria-hidden="true"></i>{{ stateLabel(a.state) }}</span>
+                          }
+                          @if (m.modName === 'resource' && m.files[0]) {
+                            <button type="button" class="btn ghost icon small" (click)="download(m, m.files[0])" [disabled]="downloading() === m.cmid + ':0'"
+                              [attr.aria-label]="m.name + ' herunterladen'"><sh-icon name="download" [size]="16" /></button>
+                          }
+                        </span>
+                      </div>
+                    }
+                  </li>
+                } @empty {
+                  <li class="none">Keine Inhalte in diesem Abschnitt.</li>
+                }
+              </ul>
+            </div>
+          </div>
+        </section>
+      } @empty {
+        <p class="none">Dieser Moodle-Kurs hat keine sichtbaren Inhalte.</p>
+      }
+      <p class="stamp">Stand {{ stamp(c.fetchedAt) }} Uhr. Moodle wird höchstens alle 15 Minuten gefragt.</p>
+    </div>
+  </div>
+
+  @if (openAssignment(); as id) {
+    <sh-assignment-sheet [assignmentId]="id" (closed)="closeSheet()" (changed)="onChanged()" />
+  }
+} @else if (!error()) {
+  <div class="skeleton" style="height: 96px; margin-bottom: 1.5rem"></div>
+  <div class="skeleton" style="height: 320px"></div>
+}

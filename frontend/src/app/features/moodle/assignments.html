@@ -1,30 +1,41 @@
-<header class="page-head">
-  <div>
-    <h1>Abgaben</h1>
-    @if (store.status(); as s) {
-      @if (s.connected) {
-        <p>{{ store.assignments() ? summary() : 'Wird geladen …' }}</p>
-      } @else {
-        <p>Verbinde dein Moodle-Konto, dann siehst du hier alle Abgabefristen und kannst Dateien direkt abgeben.</p>
-      }
-    }
-  </div>
-  @if (store.status(); as s) {
-    @if (s.connected) {
-      <p class="source">
-        {{ s.siteName }}, angemeldet als {{ s.fullName }}
-        <button type="button" class="link" (click)="disconnect()">Trennen</button>
-      </p>
-    }
+<header class="page-head"><div><h1>Aufgaben und Abgaben</h1></div>
+  @if (store.status()?.connected) {
+    <span class="source">{{ store.status()?.siteName }} <button class="link" (click)="disconnect()">Moodle trennen</button></span>
   }
 </header>
-
-@if (error()) {
-  <p class="alert" role="alert">{{ error() }}</p>
+@if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+@if (store.moodleError() || store.localError()) {
+  <div class="alert" role="alert">
+    @if (store.localError()) { <p>SchoolHub-Aufgaben: {{ store.localError() }}</p> }
+    @if (store.moodleError()) { <p>Moodle-Aufgaben: {{ store.moodleError() }}</p> }
+    <button class="btn small" (click)="store.refresh()">Erneut laden</button>
+  </div>
 }
-
+<div class="assignment-tools">
+  <div class="view-tabs" role="group" aria-label="Aufgabenstatus">
+    @for (v of views; track v) { <button [attr.aria-pressed]="view() === v" (click)="view.set(v)">{{ v }} <span>{{ groups()[v].length }}</span></button> }
+  </div>
+  <label class="field">Kurs<select [ngModel]="course()" (ngModelChange)="course.set($event)">
+    <option value="">Alle Kurse</option>
+    @for (c of courses(); track c[0]) { <option [value]="c[0]">{{ c[1] }}</option> }
+  </select></label>
+</div>
+<div class="board">
+  @for (a of groups()[view()]; track a.key) {
+    <button class="task-row" [class]="a.state" (click)="openAssignment(a)">
+      <sh-line [code]="a.code" />
+      <span class="task-name"><strong>{{ a.title }}</strong><small>{{ a.courseName }} · {{ a.source }}</small></span>
+      <span class="task-due">{{ a.due ? due(a.due) : 'Ohne Frist' }}</span>
+      <span class="state"><i aria-hidden="true"></i>{{ a.label }}</span>
+    </button>
+  } @empty {
+    @if (!store.loading()) { <p class="empty">{{ store.moodleError() || store.localError() ? 'Keine passenden Aufgaben in den geladenen Daten.' : 'Keine Aufgaben mit diesem Status.' }}</p> }
+  }
+  @if (store.loading()) { <p class="empty" role="status">Aufgaben werden geladen …</p> }
+</div>
 @if (store.status(); as s) {
   @if (!s.connected) {
+    <details class="connect-panel"><summary>Moodle-Konto verbinden</summary>
     <section class="connect">
       @if (s.mode === 'mock') {
         <div class="demo">
@@ -65,66 +76,9 @@
         </form>
       }
     </section>
-  } @else if (store.assignments(); as list) {
-    <div class="board">
-      <div class="board-head" aria-hidden="true">
-        <span>Fällig</span><span>Fach</span><span>Aufgabe</span><span>Noch</span><span>Stand</span>
-      </div>
-      @for (g of groups(); track g.key) {
-        <section class="group" [class]="g.key" [attr.aria-label]="g.label">
-          <h2>{{ g.label }} <span class="count">{{ g.items.length }}</span></h2>
-          @for (a of g.items; track a.id) {
-            <ng-container *ngTemplateOutlet="row; context: { $implicit: a }" />
-          }
-        </section>
-      } @empty {
-        <p class="empty"><sh-icon name="check" [size]="20" /> Alles abgegeben. Neue Aufgaben aus Moodle erscheinen hier automatisch.</p>
-      }
-
-      @if (done().length) {
-        <section class="group done" aria-label="Erledigt">
-          <button type="button" class="toggle" (click)="showDone.set(!showDone())" [attr.aria-expanded]="showDone()">
-            <h2>Erledigt <span class="count">{{ done().length }}</span></h2>
-            <span class="toggle-label">{{ showDone() ? 'Ausblenden' : 'Anzeigen' }}</span>
-          </button>
-          @if (showDone()) {
-            @for (a of done(); track a.id) {
-              <ng-container *ngTemplateOutlet="row; context: { $implicit: a }" />
-            }
-          }
-        </section>
-      }
-    </div>
-  } @else {
-    <div class="skeleton" style="height: 64px; margin-bottom: 2px"></div>
-    <div class="skeleton" style="height: 64px; margin-bottom: 2px"></div>
-    <div class="skeleton" style="height: 64px"></div>
+    </details>
   }
 }
-
-<ng-template #row let-a>
-  <button type="button" class="row" [class]="a.state" (click)="openAssignment(a)">
-    <span class="due">
-      @if (a.dueDate) {
-        <span class="day">{{ due(a).day }}</span>
-        <span class="date num">{{ due(a).date }}</span>
-        <span class="time num">{{ due(a).time }}</span>
-      } @else {
-        <span class="day">ohne Frist</span>
-      }
-    </span>
-    <sh-line [code]="a.courseShort" />
-    <span class="body">
-      <strong>{{ a.name }}</strong>
-      <small>{{ a.courseName }}@if (a.fileCount) {, {{ a.fileCount }} {{ a.fileCount === 1 ? 'Datei' : 'Dateien' }} hochgeladen}</small>
-    </span>
-    <span class="left num" [class.hot]="a.state !== 'SUBMITTED' && a.state !== 'GRADED' && a.daysLeft !== null && a.daysLeft <= 1">
-      @if (a.state !== 'SUBMITTED' && a.state !== 'GRADED' && a.state !== 'CLOSED') { {{ countdown(a) }} }
-    </span>
-    <span class="state"><i aria-hidden="true"></i>{{ stateLabel(a) }}</span>
-  </button>
-</ng-template>
-
 @if (open(); as id) {
   <sh-assignment-sheet [assignmentId]="id" (closed)="closeSheet()" (changed)="onChanged()" />
 }

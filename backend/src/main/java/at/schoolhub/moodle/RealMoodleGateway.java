@@ -41,7 +41,42 @@ public class RealMoodleGateway implements MoodleGateway {
 
     @Override
     public List<Course> courses(MoodleLogin login, long userId) {
-        return client(login.baseUrl()).courses(login.token(), userId);
+        MoodleClient c = client(login.baseUrl());
+        List<Course> courses = c.courses(login.token(), userId);
+        java.util.Map<Long, List<String>> contacts;
+        try {
+            contacts = c.contacts(login.token(), courses.stream().map(Course::id).toList());
+        } catch (RuntimeException e) {
+            contacts = java.util.Map.of(); // Lehrkräfte sind nur Zusatzinfo
+        }
+        java.util.Map<Long, List<String>> t = contacts;
+        return courses.stream().map(x -> new Course(x.id(), x.shortName(), x.fullName(), x.startDate(), x.endDate(),
+                x.summaryHtml(), t.getOrDefault(x.id(), List.of()))).toList();
+    }
+
+    @Override
+    public List<at.schoolhub.moodle.MoodleModels.Section> contents(MoodleLogin login, long courseId) {
+        return client(login.baseUrl()).contents(login.token(), courseId);
+    }
+
+    @Override
+    public String pageContent(MoodleLogin login, long courseId, long cmid) {
+        return client(login.baseUrl()).pageContent(login.token(), courseId, cmid);
+    }
+
+    @Override
+    public List<at.schoolhub.moodle.MoodleModels.ForumDiscussion> discussions(MoodleLogin login, long forumId) {
+        return client(login.baseUrl()).discussions(login.token(), forumId);
+    }
+
+    @Override
+    public List<at.schoolhub.moodle.MoodleModels.ForumPost> posts(MoodleLogin login, long discussionId) {
+        return client(login.baseUrl()).posts(login.token(), discussionId);
+    }
+
+    @Override
+    public at.schoolhub.moodle.MoodleModels.Download download(MoodleLogin login, at.schoolhub.moodle.MoodleModels.ModuleFile file) {
+        return client(login.baseUrl()).download(login.token(), file, 100L * 1024 * 1024);
     }
 
     @Override

@@ -16,7 +16,7 @@ import java.time.Instant;
 @Table(name = "course_item")
 public class CourseItem extends PanacheEntityBase {
 
-    public enum Kind { FILE, ASSIGNMENT, TEXT, LINK }
+    public enum Kind { FILE, ASSIGNMENT, TEXT, LINK, ANNOUNCEMENT }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

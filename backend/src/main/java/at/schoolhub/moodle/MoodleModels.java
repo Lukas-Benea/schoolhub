@@ -20,7 +20,28 @@ public final class MoodleModels {
     public record SiteInfo(long userId, String fullName, String siteName, String username) {
     }
 
-    public record Course(long id, String shortName, String fullName) {
+    /** Kurs. Start/Ende und Lehrkräfte sind optional (nicht jede Abfrage liefert sie). */
+    public record Course(long id, String shortName, String fullName, Instant startDate, Instant endDate, String summaryHtml,
+                         List<String> teachers) {
+        public Course(long id, String shortName, String fullName) {
+            this(id, shortName, fullName, null, null, null, List.of());
+        }
+    }
+
+    /** Eine Datei in einem Kursinhalt (Material, Ordner). {@code fileUrl} braucht den Token – nie an den Browser geben. */
+    public record ModuleFile(String name, String path, String fileUrl, long size, String mimeType, Instant modified) {
+    }
+
+    /** Ein Kursinhalt (Moodle "Aktivität" oder "Material"): resource, assign, url, page, label, folder, forum, quiz … */
+    public record Module(long cmid, long instance, String modName, String name, String url, String descriptionHtml,
+                         boolean visible, List<ModuleFile> files, String externalUrl, Integer completionState) {
+    }
+
+    public record Section(long id, int number, String name, boolean visible, String summaryHtml, List<Module> modules) {
+    }
+
+    /** Heruntergeladene Datei. */
+    public record Download(String name, String contentType, byte[] content) {
     }
 
     /** Aufgabe (mod_assign) mit den für die Abgabe wichtigen Einstellungen. */
@@ -42,5 +63,12 @@ public final class MoodleModels {
 
     /** Eine zum Hochladen vorbereitete Datei. */
     public record UploadFile(String name, String contentType, byte[] content) {
+    }
+
+    public record ForumDiscussion(long id, String subject, String author, Instant created, Instant modified, int replies,
+                                  String messageHtml, boolean pinned) {
+    }
+
+    public record ForumPost(long id, long parentId, String subject, String author, Instant created, String messageHtml) {
     }
 }

@@ -80,6 +80,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/courses/courses').then((m) => m.CoursesPage),
       },
       {
+        path: 'kurse/moodle/:id/inhalt/:cmid',
+        title: 'Inhalt – SchoolHub',
+        loadComponent: () => import('./features/courses/moodle-activity').then((m) => m.MoodleActivityPage),
+      },
+      {
+        path: 'kurse/moodle/:id',
+        title: 'Moodle-Kurs – SchoolHub',
+        loadComponent: () => import('./features/courses/moodle-course').then((m) => m.MoodleCoursePage),
+      },
+      {
         path: 'kurse/:id',
         title: 'Kurs – SchoolHub',
         loadComponent: () => import('./features/courses/course').then((m) => m.CoursePage),

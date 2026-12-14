@@ -109,6 +109,7 @@ export interface TimetableMeta {
 }
 
 export interface TodayResponse {
+  zone: string;
   now: string;
   date: string;
   isToday: boolean;
@@ -667,7 +668,11 @@ export interface HomeworkItem {
 export interface FreeRooms {
   date: string;
   timegrid: MetaUnit[];
-  rooms: { code: string; name: string; busyUnits: string[]; freeUnits: string[] }[];
+  rooms: { code: string; name: string; known: boolean; intervals: { start: string; end: string }[]; busyUnits: string[]; freeUnits: string[] }[];
+  fetchedAt: string;
+  stale: boolean;
+  zone: string;
+  source: 'mock' | 'untis';
 }
 
 export interface Poll {
@@ -683,7 +688,7 @@ export interface Poll {
 
 // ── Kurse ───────────────────────────────────────────────────
 
-export type CourseItemKind = 'FILE' | 'ASSIGNMENT' | 'TEXT' | 'LINK';
+export type CourseItemKind = 'FILE' | 'ASSIGNMENT' | 'TEXT' | 'LINK' | 'ANNOUNCEMENT';
 export type CourseAssignmentState = 'OPEN' | 'SUBMITTED' | 'LATE' | 'OVERDUE';
 
 export interface CourseYearTab {
@@ -705,6 +710,8 @@ export interface CourseSummary {
   classroom: string | null;
   openAssignments: number;
   role: 'TEACHER' | 'STUDENT' | 'ADMIN';
+  /** SCHOOLHUB = eigener Kurs, MOODLE = live aus Moodle */
+  source: 'SCHOOLHUB' | 'MOODLE';
 }
 
 export interface CourseList {
@@ -713,6 +720,8 @@ export interface CourseList {
   tabs: CourseYearTab[];
   courses: CourseSummary[];
   canCreate: boolean;
+  moodle: 'CONNECTED' | 'NOT_CONNECTED' | 'ERROR';
+  moodleError: string | null;
 }
 
 export interface CourseFileInfo {
@@ -723,6 +732,7 @@ export interface CourseFileInfo {
 }
 
 export interface CourseItem {
+  completed: boolean;
   id: number;
   sectionId: number;
   kind: CourseItemKind;
@@ -823,3 +833,88 @@ export interface CourseRecentFile {
 }
 
 export type TimetableElementType = 'klasse' | 'lehrer' | 'raum';
+
+// ── Kurse aus Moodle ────────────────────────────────────────
+
+export interface MoodleModuleFile {
+  index: number;
+  name: string;
+  path: string;
+  size: number;
+  mimeType: string | null;
+  modified: string | null;
+}
+
+export interface MoodleModule {
+  completionState: number | null;
+  cmid: number;
+  modName: string;
+  name: string;
+  descriptionHtml: string | null;
+  moodleUrl: string | null;
+  externalUrl: string | null;
+  files: MoodleModuleFile[];
+  assignmentId: number | null;
+  assignment: MoodleAssignment | null;
+}
+
+export interface MoodleSection {
+  id: number;
+  number: number;
+  name: string;
+  summaryHtml: string | null;
+  modules: MoodleModule[];
+}
+
+export interface MoodleCourse {
+  id: number;
+  shortName: string;
+  fullName: string;
+  summaryHtml: string | null;
+  teachers: string[];
+  schoolYear: number;
+  schoolYearLabel: string;
+  moodleUrl: string;
+  siteName: string;
+  sections: MoodleSection[];
+  fetchedAt: string;
+}
+
+export interface MoodleNavItem {
+  cmid: number;
+  name: string;
+  modName: string;
+}
+
+export interface MoodleDiscussion {
+  id: number;
+  subject: string;
+  author: string;
+  created: string | null;
+  modified: string | null;
+  replies: number;
+  messageHtml: string | null;
+  pinned: boolean;
+}
+
+export interface MoodlePost {
+  id: number;
+  parentId: number;
+  subject: string;
+  author: string;
+  created: string | null;
+  messageHtml: string | null;
+}
+
+export interface MoodleActivity {
+  courseId: number;
+  courseName: string;
+  schoolYear: number;
+  sectionId: number;
+  sectionName: string;
+  module: MoodleModule;
+  previous: MoodleNavItem | null;
+  next: MoodleNavItem | null;
+  pageHtml: string | null;
+  discussions: MoodleDiscussion[] | null;
+}

@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import {
   Absence, AbsenceResponse, AbsenceStats, FreeRooms, Gradebook, GradebookSummary, GradeColumnInput, GradeEntryInput,
   HomeworkItem, MyGradebook, Poll, CourseDetail, CourseInput, CourseItemInput, CourseList, CourseRecentFile,
-  CourseSubmissionOverview, CourseUpcoming, TimetableElementType, MoodleAssignmentDetail, MoodleAssignmentList, MoodleStatus, AdminStatus, AnnouncementPage, AuthConfig, CalendarEvent, CalendarOptions, CalendarResponse, EventInput, UpcomingEvent, ChatMessage, ChatSearchHit, ChatSummary, Contact, MessagePage, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
+  CourseSubmissionOverview, CourseUpcoming, TimetableElementType, MoodleCourse, MoodleActivity, MoodlePost, MoodleAssignmentDetail, MoodleAssignmentList, MoodleStatus, AdminStatus, AnnouncementPage, AuthConfig, CalendarEvent, CalendarOptions, CalendarResponse, EventInput, UpcomingEvent, ChatMessage, ChatSearchHit, ChatSummary, Contact, MessagePage, ClassroomDetail, ClassroomSummary, FeedItem, FileEntry, FileListing,
   FolderEntry, Member, LoginResponse, LoginType, RefreshResponse, SearchHit, Settings,
   TimetableMeta, TimetableResponse, TodayResponse, User,
 } from './api.types';
@@ -414,8 +414,8 @@ export class Api {
     return this.http.delete<void>(`/api/homework/${id}`);
   }
 
-  freeRooms(date: string) {
-    return this.http.get<FreeRooms>('/api/rooms/free', { params: { date } });
+  freeRooms(date?: string) {
+    return this.http.get<FreeRooms>('/api/rooms/free', { params: date ? { date } : {} });
   }
 
   createPoll(chatId: number, body: { question: string; options: string[]; multiple: boolean; anonymous: boolean }) {
@@ -495,11 +495,12 @@ export class Api {
     return this.http.post<CourseDetail>(`/api/courses/${id}/sections/${sectionId}/items`, body);
   }
 
-  addCourseFile(id: number, sectionId: number, file: File, title: string | null, visible: boolean) {
+  addCourseFile(id: number, sectionId: number, file: File, title: string | null, visible: boolean, visibleFrom: string | null = null) {
     const form = new FormData();
     form.append('file', file, file.name);
     if (title) form.append('title', title);
     form.append('visible', String(visible));
+    if (visibleFrom) form.append('visibleFrom', visibleFrom);
     return this.http.post<CourseDetail>(`/api/courses/${id}/sections/${sectionId}/files`, form, { reportProgress: true, observe: 'events' });
   }
 
@@ -537,11 +538,40 @@ export class Api {
     return this.http.get(`/api/course-files/${fileId}`, { params: { download: 'true' }, responseType: 'blob' });
   }
 
+  courseAssignments() {
+    return this.http.get<(Omit<CourseUpcoming, 'dueAt'> & { dueAt: string | null })[]>('/api/courses/assignments');
+  }
+
+  setCourseCompletion(id: number, itemId: number, completed: boolean) {
+    return this.http.put<CourseDetail>(`/api/courses/${id}/items/${itemId}/completion`, { completed });
+  }
+
   courseUpcoming(limit = 5) {
     return this.http.get<CourseUpcoming[]>('/api/courses/upcoming', { params: { limit } });
   }
 
   courseRecentFiles(days = 14, limit = 5) {
     return this.http.get<CourseRecentFile[]>('/api/courses/recent-files', { params: { days, limit } });
+  }
+
+  moodleCourse(id: number) {
+    return this.http.get<MoodleCourse>(`/api/moodle/courses/${id}`);
+  }
+
+  moodleCourseFile(id: number, cmid: number, index: number) {
+    return this.http.get(`/api/moodle/courses/${id}/modules/${cmid}/files/${index}`, { params: { download: 'true' }, responseType: 'blob' });
+  }
+
+  moodleActivity(id: number, cmid: number) {
+    return this.http.get<MoodleActivity>(`/api/moodle/courses/${id}/modules/${cmid}`);
+  }
+
+  moodleDiscussion(id: number, cmid: number, discussionId: number) {
+    return this.http.get<MoodlePost[]>(`/api/moodle/courses/${id}/modules/${cmid}/discussions/${discussionId}`);
+  }
+
+  /** Datei zum Anzeigen (nicht als Download). */
+  moodleCourseFileInline(id: number, cmid: number, index: number) {
+    return this.http.get(`/api/moodle/courses/${id}/modules/${cmid}/files/${index}`, { responseType: 'blob' });
   }
 }

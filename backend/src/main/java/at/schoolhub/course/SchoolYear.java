@@ -28,4 +28,39 @@ public final class SchoolYear {
         int n = Integer.parseInt(m.group(1));
         return n >= 1 && n <= 13 ? n : null;
     }
+
+    private static final Pattern FULL_YEAR = Pattern.compile("(?<!\\d)20(\\d{2})\\s*/\\s*(\\d{2})(?!\\d)");
+    private static final Pattern SHORT_YEAR = Pattern.compile("(?<!\\d)(\\d{2})\\s*/\\s*(\\d{2})(?!\\d)");
+    private static final Pattern PACKED_YEAR = Pattern.compile("(?<!\\d)(\\d{2})(\\d{2})(?!\\d)");
+    private static final Pattern CLASS_GRADE = Pattern.compile("(?<![\\p{L}\\d])([1-9])[A-Z]{2,}");
+    private static final Pattern GRADE_WORD = Pattern.compile("(?<!\\d)([1-9])\\.\\s*(Klasse|Jahrgang|Jg)", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Schuljahr aus einem Kursnamen, wie Schulen ihre Moodle-Kurse benennen:
+     * "AM 3BHITM 2025/26", "GW 4BHITM 2627", "MEDPR_1BHITM_23/24" → Startjahr. Steht kein Schuljahr im Namen, aber eine
+     * Klasse ("1BHITM", "4. Klasse"), wird über den eigenen Jahrgang gerechnet. Sonst null.
+     */
+    public static Integer fromCourseName(String name, int current, Integer ownGrade) {
+        if (name == null || name.isBlank()) return null;
+        for (Pattern p : new Pattern[]{FULL_YEAR, SHORT_YEAR, PACKED_YEAR}) {
+            Matcher m = p.matcher(name);
+            while (m.find()) {
+                int a = Integer.parseInt(m.group(1));
+                int b = Integer.parseInt(m.group(2));
+                if (b == (a + 1) % 100 && a >= 10 && a <= 60) {
+                    int year = 2000 + a;
+                    if (year <= current + 1) return year;
+                }
+            }
+        }
+        if (ownGrade != null) {
+            Integer grade = null;
+            Matcher m = CLASS_GRADE.matcher(name);
+            if (m.find()) grade = Integer.parseInt(m.group(1));
+            Matcher w = GRADE_WORD.matcher(name);
+            if (grade == null && w.find()) grade = Integer.parseInt(w.group(1));
+            if (grade != null && grade <= ownGrade) return current - (ownGrade - grade);
+        }
+        return null;
+    }
 }

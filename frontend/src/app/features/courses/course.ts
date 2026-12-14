@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
+import { MoodleStore } from '../../core/moodle-store.service';
+import { Subscription } from 'rxjs';
 import { Api } from '../../core/api.service';
 import { CourseDetail, CourseItem, CourseSection } from '../../core/api.types';
 import { fileSize } from '../../core/dates';
@@ -36,6 +38,8 @@ export class CoursePage {
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmService);
 
+  private readonly tasks = inject(MoodleStore);
+  private read?: Subscription;
   readonly id = input.required<string>();
   readonly abschnitt = input<string>();
   readonly inhalt = input<string>();
@@ -63,6 +67,21 @@ export class CoursePage {
   protected readonly activeSectionId = computed(() => Number(this.abschnitt()) || null);
   protected readonly activeSection = computed(() => this.course()?.sections.find((s) => s.id === this.activeSectionId()) ?? null);
   protected readonly submissionsItem = computed(() => Number(this.abgaben()) || null);
+
+  protected readonly items = computed(() => this.course()?.sections.flatMap(s => s.items) ?? []);
+  protected readonly progress = computed(() => {
+    const items = this.items().filter(i => i.kind !== 'ANNOUNCEMENT');
+    return { total: items.length, done: items.filter(i => i.completed).length };
+  });
+  protected readonly deadlines = computed(() => this.items().filter(i =>
+    i.kind === 'ASSIGNMENT' && i.dueAt && !i.completed && i.released)
+    .sort((a, b) => Date.parse(a.dueAt!) - Date.parse(b.dueAt!)).slice(0, 3));
+  protected readonly news = computed(() => this.items().filter(i => i.kind === 'ANNOUNCEMENT' && i.released)
+    .sort((a, b) => Date.parse(b.visibleFrom || b.createdAt) - Date.parse(a.visibleFrom || a.createdAt)).slice(0, 3));
+
+  protected mark(item: CourseItem): void {
+    this.run(this.api.setCourseCompletion(this.course()!.id, item.id, !item.completed));
+  }
 
   protected readonly stateLabel = STATE_LABEL;
   protected readonly due = dueLabel;
@@ -99,7 +118,13 @@ export class CoursePage {
   }
 
   private load(id: number): void {
-    this.api.course(id).subscribe({
+    this.read?.unsubscribe();
+    this.course.set(null);
+    this.error.set(null);
+    this.submitFor.set(null);
+    this.itemDialog.set(null);
+    this.collapsed.set(new Set());
+    this.read = this.api.course(id).subscribe({
       next: (c) => {
         this.course.set(c);
         this.error.set(null);
@@ -121,7 +146,9 @@ export class CoursePage {
     req.subscribe({
       next: (c) => {
         this.busy.set(false);
+        if (c.id !== Number(this.id())) return;
         this.course.set(c);
+        if (message && !c.canEdit) this.tasks.loadLocal();
         if (message) this.showFlash(message);
       },
       error: (e) => {
@@ -227,6 +254,7 @@ export class CoursePage {
 
   protected onSubmitted(c: CourseDetail): void {
     this.course.set(c);
+    this.tasks.loadLocal();
   }
 
   protected async withdraw(i: CourseItem): Promise<void> {

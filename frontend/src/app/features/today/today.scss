@@ -45,8 +45,8 @@ h1 {
   align-items: start;
 }
 
-/* ── Tagesband ─────────────────────────────────────────────── */
-.day {
+/* Tagesplan */
+.schedule {
   padding: 1.25rem 1.25rem 1.25rem 0;
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
@@ -209,18 +209,17 @@ h1 {
 
 /* ── Seitenspalte ──────────────────────────────────────────── */
 .side {
-  position: sticky;
-  top: 1.5rem;
+  position: static;
   display: grid;
   gap: 2rem;
 }
 
 /* Abfahrtstafel: das eine laute Element der Seite */
 .board {
-  --b-bg: #15171b;
+  --b-bg: #174b40;
   --b-ink: #f4f5f6;
-  --b-ink-2: #9ea3ac;
-  --b-line: #2c3037;
+  --b-ink-2: #c6ded4;
+  --b-line: #417065;
   padding: 1.25rem 1.25rem 1.125rem;
   border-radius: var(--r-lg);
   background: var(--b-bg);
@@ -561,12 +560,12 @@ h1 {
 
   .side {
     position: static;
-    order: -1;
+    order: 0;
   }
 }
 
 @media (max-width: 560px) {
-  .day {
+  .schedule {
     padding-right: 0.75rem;
   }
 
@@ -599,4 +598,16 @@ h1 {
 .course-due .late {
   color: var(--cancel);
   font-weight: 600;
+}
+
+.board { margin-bottom: 1.5rem; }
+@media(min-width: 650px) {
+  .board { display: grid; grid-template-columns: 1.2fr 1fr; gap: .5rem 2rem; padding: 1.35rem 1.65rem; }
+  .board header, .board .then, .board .note, .board .change { grid-column: 1 / -1; }
+  .board .board-main { margin-bottom: .5rem; }
+  .board dl { align-self: center; border: none; padding: 0 0 0 1.25rem; border-left: 1px solid var(--b-line); }
+}
+@media(max-width: 680px) {
+  .schedule { max-height: 24rem; overflow-y: auto; }
+  .schedule-title { position: sticky; top: -1.25rem; z-index: 4; padding: .7rem 0; background: var(--surface); }
 }

@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { MoodleStore } from '../../core/moodle-store.service';
 import { Api } from '../../core/api.service';
 import { CourseRecentFile, CourseUpcoming, FeedItem, HomeworkItem, Lesson, TodayResponse, UpcomingEvent } from '../../core/api.types';
 import { KIND_STYLE, untilText } from '../../shared/event-kinds';
 import { AbsenceStore } from '../../core/absence-store.service';
 import { AuthService } from '../../core/auth.service';
-import { addDays, fmt, hm, minutesOf, relativeMinutes, relativeTime, todayIso } from '../../core/dates';
+import { addDays, fmt, hm, minutesOf, relativeMinutes, relativeTime } from '../../core/dates';
 import { errorMessage } from '../../core/errors';
 import { Icon } from '../../shared/icon';
 import { SubjectLine } from '../../shared/subjects';
@@ -33,6 +34,8 @@ interface Block {
 })
 export class TodayPage {
   private readonly api = inject(Api);
+  protected readonly tasks = inject(MoodleStore);
+  protected readonly deadlines = computed(() => this.tasks.pending().filter(a => a.due).slice(0, 3));
   protected readonly auth = inject(AuthService);
 
   protected readonly data = signal<TodayResponse | null>(null);
@@ -40,7 +43,8 @@ export class TodayPage {
   protected readonly upcoming = signal<UpcomingEvent[]>([]);
   /** Offene Hausübungen bis morgen (und überfällige). */
   protected readonly homework = signal<HomeworkItem[]>([]);
-  protected readonly todayIso = todayIso();
+  private readonly clock = signal(new Date());
+  protected readonly todayIso = computed(() => this.clock().toLocaleDateString('sv-SE', { timeZone: this.data()?.zone }));
   /** Aus Kursen: nächste Abgaben und neue Dateien. */
   protected readonly courseDue = signal<CourseUpcoming[]>([]);
   protected readonly courseFiles = signal<CourseRecentFile[]>([]);
@@ -51,12 +55,14 @@ export class TodayPage {
   protected readonly until = untilText;
   /** Termine, an die heute erinnert wird (laut eigenen Erinnerungs-Einstellungen). */
   protected readonly excuses = inject(AbsenceStore).open;
-  protected readonly upcomingOpen = computed(() => this.upcoming().filter((u) => !u.event.done));
-  protected readonly reminders = computed(() => this.upcoming().filter((u) => u.remindToday && u.daysUntil > 0));
+  protected readonly upcomingOpen = computed(() => this.upcoming().filter(u => !u.event.done && !this.reminders().includes(u) && !this.showsDeadline(u)));
+  protected readonly reminders = computed(() => this.upcoming().filter((u) => !u.event.done && u.remindToday && u.daysUntil > 0 && !this.showsDeadline(u)));
   protected readonly rel = relativeTime;
   protected readonly error = signal<string | null>(null);
   /** Minuten seit Mitternacht, alle 30 s aktualisiert – treibt die "Jetzt"-Linie. */
-  protected readonly nowMin = signal(this.currentMinutes());
+  protected readonly nowMin = computed(() => minutesOf(this.clock().toLocaleTimeString('de-AT', {
+    timeZone: this.data()?.zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  })));
 
   protected readonly hm = hm;
   protected readonly teacherLine = teacherLine;
@@ -66,7 +72,7 @@ export class TodayPage {
 
   constructor() {
     this.load();
-    const timer = setInterval(() => this.nowMin.set(this.currentMinutes()), 30_000);
+    const timer = setInterval(() => this.clock.set(new Date()), 30_000);
     // Alle 5 Minuten neu laden (Backend-Cache sorgt dafür, dass Untis max. alle 15 Min. gefragt wird)
     const reload = setInterval(() => this.load(), 5 * 60_000);
     inject(DestroyRef).onDestroy(() => {
@@ -86,7 +92,7 @@ export class TodayPage {
     const d = this.data();
     if (!d) return '';
     if (d.isToday) return 'Heute';
-    if (d.date === addDays(todayIso(), 1)) return 'Morgen';
+    if (d.date === addDays(this.todayIso(), 1)) return 'Morgen';
     return fmt.weekday(d.date);
   });
 
@@ -174,10 +180,10 @@ export class TodayPage {
     this.absenceStore.refresh();
     this.api.upcomingEvents(14).subscribe({ next: (u) => this.upcoming.set(u), error: () => this.upcoming.set([]) });
     this.api.classroomFeed(4).subscribe({ next: (f) => this.feed.set(f), error: () => this.feed.set([]) });
-    this.api.courseUpcoming(3).subscribe({ next: (u) => this.courseDue.set(u), error: () => this.courseDue.set([]) });
+    if (this.auth.user()?.role === 'LEHRER') this.api.courseUpcoming(3).subscribe({ next: (u) => this.courseDue.set(u), error: () => this.courseDue.set([]) });
     this.api.courseRecentFiles(7, 4).subscribe({ next: (f) => this.courseFiles.set(f), error: () => this.courseFiles.set([]) });
     if (this.auth.user()?.role === 'SCHUELER') {
-      const tomorrow = addDays(todayIso(), 1);
+      const tomorrow = addDays(this.todayIso(), 1);
       this.api.homework().subscribe({
         next: (h) => this.homework.set(h.filter((x) => !x.done && x.dueDate && x.dueDate <= tomorrow)),
         error: () => this.homework.set([]),
@@ -192,9 +198,8 @@ export class TodayPage {
     });
   }
 
-  private currentMinutes(): number {
-    const n = new Date();
-    return n.getHours() * 60 + n.getMinutes();
+  private showsDeadline(u: UpcomingEvent): boolean {
+    return this.deadlines().some(a => a.source === 'Moodle' && u.event.key === 'moodle-' + a.id);
   }
 
   protected doneHomework(h: HomeworkItem): void {

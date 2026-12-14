@@ -1,21 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Api } from '../../core/api.service';
-import { MoodleAssignment } from '../../core/api.types';
+import { AssignmentEntry, isSubmitted } from '../../core/assignment-entry';
+import { dueLabel } from '../../shared/due';
 import { AuthService } from '../../core/auth.service';
-import { fmt, isoDate, relativeTime } from '../../core/dates';
 import { errorMessage } from '../../core/errors';
 import { MoodleStore } from '../../core/moodle-store.service';
 import { ConfirmService } from '../../shared/confirm.service';
-import { Icon } from '../../shared/icon';
 import { AssignmentSheet } from './assignment-sheet';
 import { SubjectLine } from '../../shared/subjects';
 
 @Component({
   selector: 'sh-assignments',
-  imports: [FormsModule, NgTemplateOutlet, Icon, AssignmentSheet, SubjectLine],
+  imports: [FormsModule, AssignmentSheet, SubjectLine],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './assignments.html',
   styleUrl: './assignments.scss',
@@ -33,46 +31,29 @@ export class AssignmentsPage {
   protected readonly mode = signal<'PASSWORD' | 'TOKEN'>('PASSWORD');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly showDone = signal(false);
   protected readonly open = signal<number | null>(null);
   protected baseUrl = '';
   protected username = '';
   protected password = '';
   protected token = '';
 
-  protected readonly todo = computed(() =>
-    (this.store.assignments() ?? []).filter((a) => ['OPEN', 'DRAFT', 'OVERDUE', 'NOT_OPEN'].includes(a.state)),
-  );
-  protected readonly done = computed(() =>
-    (this.store.assignments() ?? []).filter((a) => ['SUBMITTED', 'GRADED', 'CLOSED'].includes(a.state)).reverse(),
-  );
-
-  /** Offene Abgaben nach Dringlichkeit, wie Abfahrten nach Zeit. */
+  protected readonly course = signal('');
+  protected readonly view = signal<'Offen' | 'Abgegeben' | 'Geschlossen'>('Offen');
+  protected readonly views = ['Offen', 'Abgegeben', 'Geschlossen'] as const;
+  protected readonly due = dueLabel;
+  protected readonly courses = computed(() => {
+    const courses = new Map(this.store.entries().map(a => [a.courseKey, a.courseName + ' · ' + a.source]));
+    return [...courses].sort((a, b) => a[1].localeCompare(b[1], 'de'));
+  });
+  protected readonly filtered = computed(() => this.store.entries().filter(a => !this.course() || a.courseKey === this.course()));
   protected readonly groups = computed(() => {
-    const defs = [
-      { key: 'late', label: 'Überfällig', test: (a: MoodleAssignment) => a.state === 'OVERDUE' },
-      { key: 'week', label: 'Diese Woche', test: (a: MoodleAssignment) => a.daysLeft !== null && a.daysLeft <= 7 },
-      { key: 'later', label: 'Später', test: (a: MoodleAssignment) => a.daysLeft !== null },
-      { key: 'none', label: 'Ohne Frist', test: () => true },
-    ];
-    const out = defs.map((d) => ({ ...d, items: [] as MoodleAssignment[] }));
-    for (const a of this.todo()) out.find((g) => g.test(a))!.items.push(a);
-    return out.filter((g) => g.items.length);
+    const rows = this.filtered();
+    return {
+      Offen: rows.filter(a => !isSubmitted(a) && a.state !== 'CLOSED'),
+      Abgegeben: rows.filter(isSubmitted),
+      Geschlossen: rows.filter(a => a.state === 'CLOSED'),
+    };
   });
-
-  protected readonly summary = computed(() => {
-    const t = this.todo();
-    const late = t.filter((a) => a.state === 'OVERDUE').length;
-    const week = t.filter((a) => a.state !== 'OVERDUE' && a.daysLeft !== null && a.daysLeft <= 7).length;
-    if (!t.length) return 'Alles abgegeben.';
-    const parts = [`${t.length} offen`];
-    if (late) parts.push(`${late} überfällig`);
-    if (week) parts.push(`${week} diese Woche fällig`);
-    return parts.join(', ') + '.';
-  });
-
-  protected readonly fmt = fmt;
-  protected readonly rel = relativeTime;
 
   constructor() {
     this.store.refresh();
@@ -83,7 +64,7 @@ export class AssignmentsPage {
     effect(() => {
       const id = this.aufgabe();
       untracked(() => {
-        if (id && /^\d+$/.test(id)) this.open.set(Number(id));
+        this.open.set(id && /^\d+$/.test(id) ? Number(id) : null);
       });
     });
   }
@@ -117,11 +98,15 @@ export class AssignmentsPage {
       confirmLabel: 'Trennen',
     });
     if (!ok) return;
-    this.api.moodleDisconnect().subscribe(() => this.store.refresh());
+    this.api.moodleDisconnect().subscribe({ next: () => this.store.refresh(), error: e => this.error.set(errorMessage(e)) });
   }
 
-  protected openAssignment(a: MoodleAssignment): void {
-    this.open.set(a.id);
+  protected openAssignment(a: AssignmentEntry): void {
+    if (a.source === 'SchoolHub') {
+      void this.router.navigate(['/kurse', a.courseId], { queryParams: { inhalt: a.id } });
+    } else {
+      void this.router.navigate([], { queryParams: { aufgabe: a.id }, queryParamsHandling: 'merge' });
+    }
   }
 
   protected closeSheet(): void {
@@ -133,35 +118,4 @@ export class AssignmentsPage {
     this.store.loadAssignments();
   }
 
-  protected due(a: MoodleAssignment): { day: string; date: string; time: string } {
-    if (!a.dueDate) return { day: '', date: 'ohne Frist', time: '' };
-    const d = new Date(a.dueDate);
-    const iso = isoDate(d);
-    return {
-      day: fmt.weekdayShort(iso),
-      date: fmt.dayMonthShort(iso),
-      time: d.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }),
-    };
-  }
-
-  protected countdown(a: MoodleAssignment): string {
-    const n = a.daysLeft;
-    if (n === null) return '';
-    if (a.state === 'OVERDUE') return n === -1 ? 'seit gestern' : `seit ${-n} Tagen`;
-    if (n === 0) return 'heute';
-    if (n === 1) return 'morgen';
-    return `in ${n} Tagen`;
-  }
-
-  protected stateLabel(a: MoodleAssignment): string {
-    switch (a.state) {
-      case 'OPEN': return 'Offen';
-      case 'DRAFT': return 'Entwurf';
-      case 'OVERDUE': return a.canSubmit ? 'Überfällig' : 'Frist vorbei';
-      case 'SUBMITTED': return 'Abgegeben';
-      case 'GRADED': return a.grade ? `Bewertet: ${a.grade}` : 'Bewertet';
-      case 'CLOSED': return 'Geschlossen';
-      case 'NOT_OPEN': return 'Noch nicht freigeschaltet';
-    }
-  }
 }

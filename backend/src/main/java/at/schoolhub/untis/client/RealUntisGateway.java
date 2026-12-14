@@ -4,6 +4,9 @@ import at.schoolhub.common.AppConfig;
 import at.schoolhub.common.TimeProvider;
 import at.schoolhub.untis.UntisException;
 import at.schoolhub.untis.UntisGateway;
+import at.schoolhub.untis.UntisModels.RoomPlan;
+import at.schoolhub.untis.UntisModels.RoomInterval;
+import at.schoolhub.untis.UntisModels.RoomSchedule;
 import at.schoolhub.untis.UntisModels.Element;
 import at.schoolhub.untis.UntisModels.LoginType;
 import at.schoolhub.untis.UntisModels.MasterData;
@@ -53,8 +56,13 @@ public class RealUntisGateway implements UntisGateway {
 
     @Override
     public List<UntisPeriod> timetable(UntisLogin login, LocalDate from, LocalDate to) {
-        return withSession(login, (client, session) ->
-                client.getTimetable(session.personId(), session.personType(), from, to));
+        return withSession(login, (client, session) -> {
+            List<UntisPeriod> out = new java.util.ArrayList<>();
+            for (LocalDate[] r : ranges(client, from, to)) {
+                out.addAll(client.getTimetable(session.personId(), session.personType(), r[0], r[1]));
+            }
+            return out;
+        });
     }
 
     @Override
@@ -71,7 +79,9 @@ public class RealUntisGateway implements UntisGateway {
     public List<at.schoolhub.untis.UntisModels.UntisAbsence> absences(UntisLogin login, LocalDate from, LocalDate to) {
         return withSession(login, (client, session) -> {
             if (session.personType() != at.schoolhub.untis.UntisModels.PERSON_STUDENT) return List.of();
-            return client.getAbsences(session.personId(), from, to);
+            List<at.schoolhub.untis.UntisModels.UntisAbsence> out = new java.util.ArrayList<>();
+            for (LocalDate[] r : ranges(client, from, to)) out.addAll(client.getAbsences(session.personId(), r[0], r[1]));
+            return out;
         });
     }
 
@@ -87,25 +97,44 @@ public class RealUntisGateway implements UntisGateway {
             Element el = candidates.stream().filter(e -> e.name().equalsIgnoreCase(name)).findFirst()
                     .orElseThrow(() -> new at.schoolhub.untis.UntisException(at.schoolhub.untis.UntisException.Kind.PROTOCOL, null,
                             "„" + name + "“ gibt es in Untis nicht."));
-            return client.getTimetable(el.id(), elementType, from, to);
+            List<UntisPeriod> out = new java.util.ArrayList<>();
+            for (LocalDate[] r : ranges(client, from, to)) out.addAll(client.getTimetable(el.id(), elementType, r[0], r[1]));
+            return out;
         });
     }
 
     /** Raumpläne aller Räume eines Tages (eine Sitzung). Braucht in Untis das Recht, Raumpläne zu sehen. */
     @Override
-    public java.util.Map<String, List<java.time.LocalTime>> roomUsage(UntisLogin login, LocalDate date) {
+    public RoomSchedule roomUsage(UntisLogin login, LocalDate date) {
         return withSession(login, (client, session) -> {
-            java.util.Map<String, List<java.time.LocalTime>> out = new java.util.TreeMap<>();
-            List<Element> rooms = client.getRooms();
-            if (rooms.size() > 200) rooms = rooms.subList(0, 200);
-            for (Element r : rooms) {
-                List<java.time.LocalTime> used = new java.util.ArrayList<>();
-                for (UntisPeriod p : client.getTimetable(r.id(), 4, date, date)) {
-                    if (!"cancelled".equalsIgnoreCase(p.code())) used.add(p.start());
+            var grid = optional(() -> client.getTimegrid(date), "getTimegridUnits");
+            var plans = new java.util.ArrayList<RoomPlan>();
+            for (Element room : client.getRooms()) {
+                var intervals = new java.util.ArrayList<RoomInterval>();
+                boolean known = plans.size() < 200;
+                if (known) {
+                    try {
+                        for (UntisPeriod period : client.getTimetable(room.id(), ELEMENT_ROOM, date, date)) {
+                            if ("cancelled".equalsIgnoreCase(period.code())) continue;
+                            if (!date.equals(period.date()) || !period.start().isBefore(period.end())) {
+                                known = false;
+                                break;
+                            }
+                            // Ein umgelegter Termin kann im Plan des ursprünglichen Raums erscheinen.
+                            if (period.rooms().stream().anyMatch(r -> java.util.Objects.equals(r.orgId(), room.id()))
+                                    && period.rooms().stream().noneMatch(r -> r.id() == room.id())) continue;
+                            intervals.add(new RoomInterval(period.start(), period.end()));
+                        }
+                    } catch (UntisException e) {
+                        if (e.kind() != UntisException.Kind.NO_RIGHT && e.kind() != UntisException.Kind.PROTOCOL) throw e;
+                        known = false;
+                    } catch (java.time.DateTimeException e) {
+                        known = false;
+                    }
                 }
-                out.put(r.name(), used);
+                plans.add(new RoomPlan(room.name(), room.longName(), known, known ? intervals : List.of()));
             }
-            return out;
+            return new RoomSchedule(grid, plans);
         });
     }
 
@@ -121,6 +150,16 @@ public class RealUntisGateway implements UntisGateway {
                     ? client.authenticateWithSecret(login.username(), login.secret(), time.now())
                     : client.authenticate(login.username(), login.secret());
             return work.apply(client, session);
+        }
+    }
+
+    /** Zeitraum an den Untis-Schuljahresgrenzen teilen; geht die Abfrage der Schuljahre nicht, unverändert. */
+    private static List<LocalDate[]> ranges(UntisJsonRpcClient client, LocalDate from, LocalDate to) {
+        try {
+            return SchoolYearRanges.split(from, to, client.getSchoolyears());
+        } catch (RuntimeException e) {
+            LOG.debugf("getSchoolyears nicht verfügbar: %s", e.getMessage());
+            return List.<LocalDate[]>of(new LocalDate[]{from, to});
         }
     }
 

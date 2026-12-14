@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Subject, debounceTime } from 'rxjs';
+import { Subject, Subscription, debounceTime } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Api } from '../../core/api.service';
 import { CourseList } from '../../core/api.types';
@@ -33,6 +33,7 @@ export class CoursesPage {
   protected readonly busy = signal(false);
   protected form = { name: '', subjectCode: '', classroomId: null as number | null, description: '' };
 
+  private read?: Subscription;
   private readonly search$ = new Subject<string>();
 
   protected readonly year = computed(() => {
@@ -61,13 +62,15 @@ export class CoursesPage {
 
   private load(year: number | null, q: string): void {
     this.loading.set(true);
-    this.api.courses(year, q).subscribe({
+    this.read?.unsubscribe();
+    this.read = this.api.courses(year, q).subscribe({
       next: (d) => {
         this.data.set(d);
         this.loading.set(false);
         this.error.set(null);
       },
       error: (e) => {
+        this.data.set(null);
         this.loading.set(false);
         this.error.set(errorMessage(e));
       },

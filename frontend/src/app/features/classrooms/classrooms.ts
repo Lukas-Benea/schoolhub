@@ -23,6 +23,9 @@ import { Icon } from '../../shared/icon';
       </p>
     </header>
 
+    @if (store.error()) {
+      <p class="alert" role="alert">{{ store.error() }} <button class="btn small" (click)="store.refresh()">Erneut laden</button></p>
+    }
     @if (store.list(); as list) {
       @if (list.length) {
         <ul class="grid">
@@ -60,7 +63,7 @@ import { Icon } from '../../shared/icon';
           </p>
         </section>
       }
-    } @else {
+    } @else if (!store.error()) {
       <div class="grid"><div class="skeleton" style="height: 220px"></div><div class="skeleton" style="height: 220px"></div></div>
     }
   `,

@@ -1,13 +1,7 @@
 <header class="head">
   <div>
     <h1>{{ isStudent() ? 'Meine Noten' : 'Notenbücher' }}</h1>
-    <p>
-      @if (isStudent()) {
-        Was deine Lehrkräfte freigegeben haben. Mit dem Notenrechner siehst du, was du für deine Wunschnote brauchst.
-      } @else {
-        Noten pro Klasse und Fach, mit Bereichen, Gewichtung und Notenvorschlag. Ohne Excel.
-      }
-    </p>
+    @if (isStudent()) { <p>Von deinen Lehrkräften freigegebene Noten</p> }
   </div>
   @if (!isStudent()) {
     <button type="button" class="btn primary" (click)="openCreate()"><sh-icon name="plus" [size]="16" /> Neues Notenbuch</button>

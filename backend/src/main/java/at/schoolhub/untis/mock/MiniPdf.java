@@ -5,12 +5,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Erzeugt einseitige, gültige PDF-Dateien mit etwas Text – für die Beispieldateien im Demo-Modus. */
-final class MiniPdf {
+public final class MiniPdf {
 
     private MiniPdf() {
     }
 
-    static byte[] page(String title, List<String> lines) {
+    public static byte[] page(String title, List<String> lines) {
         StringBuilder content = new StringBuilder();
         content.append("BT /F2 20 Tf 72 760 Td (").append(escape(title)).append(") Tj ET\n");
         int y = 724;

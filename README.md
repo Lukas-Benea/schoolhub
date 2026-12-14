@@ -47,9 +47,9 @@ hell und dunkel.
 - **Abwesenheiten**: Fehlzeiten aus Untis mit Entschuldigungsfrist (einstellbar, Standard 7 Tage
   ab Gesundmeldung). Auf der Startseite steht dann z. B. „Noch 5 Tage: Entschuldigung abgeben“; der
   Hinweis verschwindet, sobald die Abwesenheit entschuldigt ist. Mit Vorlage zum Ausdrucken.
-- **Moodle-Abgaben**: Alle Aufgaben aus Moodle mit Frist und Stand (offen, Entwurf, überfällig,
-  abgegeben, bewertet). Fristen erscheinen auch im Kalender. Dateien lassen sich direkt hochladen,
-  und die endgültige Abgabe geht erst nach einem Bestätigungsdialog raus.
+- **Aufgaben und Abgaben** bündelt persönliche SchoolHub-Aufgaben und verbundene Moodle-Aufgaben
+  nach Fälligkeit. Die Übersicht lässt sich nach Kurs, offenem Status, Abgabe oder geschlossener
+  Frist filtern. Dateien werden direkt im jeweiligen System abgegeben.
 - **Benachrichtigungen und App**: SchoolHub lässt sich am Handy und Computer installieren und zeigt
   Stundenplan, Heute und Kalender auch offline. Jeden Tag zur gewünschten Uhrzeit kommen Erinnerungen
   per Push: Prüfungen, Moodle-Abgaben, Entschuldigungsfristen und Änderungen für morgen. Chat-Nachrichten
@@ -61,12 +61,14 @@ hell und dunkel.
   live Schnitte und einen Notenvorschlag; die Note legt die Lehrkraft selbst fest. Export für Excel.
 - **Meine Noten und Notenrechner**: Schüler:innen sehen freigegebene Noten und rechnen aus, was sie
   für ihre Wunschnote brauchen („Was brauche ich bei der SA für eine 2?“).
-- **Kurse**: wie Moodle, nur aufgeräumter. Abschnitte mit Dateien, Aufgaben, Texten und Links, Abgabe per
+- **Kurse**: wie Moodle, nur aufgeräumter. Abschnitte mit Ankündigungen, Dateien, Aufgaben, Texten und Links, Abgabe per
   Ziehen und Ablegen mit Prüfung von Typ und Größe, Entwürfe und geplante Freigaben, Abgabenliste für Lehrkräfte.
   Nach Schuljahr gefiltert („1. Jahr“ bis „4. Jahr“).
+- **Kursfortschritt** zeigt abgehakte Lernmaterialien und eingereichte Aufgaben. Bei externen Kursen erscheint der von Moodle bereitgestellte Aktivitätsabschluss.
+- **Raumsuche** prüft Räume für einen Zeitpunkt, eine Unterrichtsstunde oder einen ganzen Zeitraum und zeigt die nächste passende Lücke. Fehlende oder veraltete Raumpläne erscheinen als unbekannt.
 - **Stundenplan anderer**: mit „Stundenplan wechseln“ zu jeder Klasse, Lehrkraft oder jedem Raum (auch mehreren Räumen);
   freie Stunden eines Raums sind markiert.
-- **Extras**: Fehlstunden-Ampel pro Fach, Hausübungs-Tracker mit Erinnerung, freie Räume finden,
+- **Extras**: Fehlstunden-Ampel pro Fach, Hausübungs-Tracker mit Erinnerung,
   Umfragen im Chat und ein Abo-Link für den eigenen Kalender (Apple, Google, Outlook).
 - **Demo-Modus**: eine erfundene Beispielschule (HTL, vier Klassen, 13 Lehrkräfte, Vertretungen
   und Entfälle jede Woche, Klassenlisten, Beispiel-Ankündigungen und Unterlagen). So lässt sich die

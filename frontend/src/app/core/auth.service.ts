@@ -65,6 +65,7 @@ export class AuthService {
 
   /** Token abgelaufen oder ungültig (401 vom Server). */
   expire(): void {
+    this.onLogout.forEach(fn => fn());
     this.session.set(null);
     try {
       localStorage.removeItem(STORAGE_KEY);

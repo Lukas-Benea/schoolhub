@@ -37,7 +37,7 @@ public class TodayService {
             DaySummary summary,
             boolean untisConnected,
             Instant fetchedAt,
-            boolean stale) {
+            boolean stale, String zone) {
     }
 
     @Inject
@@ -54,7 +54,7 @@ public class TodayService {
         } catch (ApiException e) {
             if ("NO_UNTIS".equals(e.code())) {
                 return new TodayResponse(now, today, true, false, null, null, List.of(), List.of(),
-                        new DaySummary(0, 0, 0, null, null), false, null, false);
+                        new DaySummary(0, 0, 0, null, null), false, null, false, time.zone().getId());
             }
             throw e;
         }
@@ -105,6 +105,6 @@ public class TodayService {
                 active.isEmpty() ? null : active.get(active.size() - 1).end());
 
         return new TodayResponse(now, shown, isToday, schoolOverToday, current, next, lessons, changes, summary,
-                true, tt.fetchedAt(), tt.stale());
+                true, tt.fetchedAt(), tt.stale(), time.zone().getId());
     }
 }

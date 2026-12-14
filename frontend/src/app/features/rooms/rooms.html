@@ -1,71 +1,57 @@
-<header class="head">
-  <div>
-    <h1>Freie Räume</h1>
-    <p>Für Lerngruppen, Projektarbeit oder einfach Ruhe. Grün heißt: laut Stundenplan frei.</p>
-  </div>
-  <div class="date-nav">
-    <button type="button" class="btn ghost icon" (click)="shift(-1)" aria-label="Vorheriger Schultag"><sh-icon name="left" /></button>
-    <input type="date" [ngModel]="date()" (ngModelChange)="setDate($event)" aria-label="Datum" />
-    <button type="button" class="btn ghost icon" (click)="shift(1)" aria-label="Nächster Schultag"><sh-icon name="right" /></button>
-  </div>
+<header class="page-head">
+  <div><h1>Freie Räume</h1><p>Belegung und nächste freie Zeit laut Raumstundenplan</p></div>
+  <button class="btn" type="button" (click)="now()"><sh-icon name="clock" [size]="16"/> Jetzt suchen</button>
 </header>
-
+<section class="controls" aria-label="Suchzeit">
+  <label class="field">Datum <span class="dates"><button class="btn icon" (click)="shift(-1)" aria-label="Vorheriger Tag">‹</button>
+    <input type="date" [ngModel]="date()" (ngModelChange)="setDate($event)">
+    <button class="btn icon" (click)="shift(1)" aria-label="Nächster Tag">›</button></span></label>
+  <label class="field">Unterrichtsstunde<select [ngModel]="mode()" (ngModelChange)="setUnit($event)">
+    <option value="tag">Tagesübersicht</option>
+    <option value="zeit">Uhrzeit wählen</option>
+    @for (u of data()?.timegrid ?? []; track u.name) { <option [value]="u.name">{{ u.name }}. Stunde · {{ hm(u.start) }}–{{ hm(u.end) }}</option> }
+  </select></label>
+  @if (mode() === 'zeit') {
+    <label class="field">Von<input type="time" [ngModel]="from() || localTime()" (ngModelChange)="from.set($event)"></label>
+    <label class="field">Bis (optional)<input type="time" [ngModel]="to()" (ngModelChange)="to.set($event)"></label>
+  }
+</section>
 @if (error()) {
-  <section class="empty">
-    <sh-icon name="lock" [size]="32" />
-    <p>{{ noRight() ? 'Dein Untis-Konto darf keine Raumpläne sehen. Das legt die Schule fest.' : error() }}</p>
-  </section>
-}
-
-@if (data(); as d) {
-  <div class="filters">
-    <div class="units" role="group" aria-label="Stunde">
-      <button type="button" class="chip" [class.on]="unit() === null" (click)="pickUnit(null)">Ganzer Tag</button>
-      @for (u of d.timegrid; track u.name) {
-        <button type="button" class="chip" [class.on]="unit() === u.name" (click)="pickUnit(u.name)" [title]="hm(u.start) + '–' + hm(u.end)">
-          {{ u.name }}.
-        </button>
-      }
-    </div>
-    <input class="search" type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Raum suchen" aria-label="Raum suchen" />
-  </div>
-
-  <p class="count" [class.loading]="loading()">
-    {{ fmt.long(d.date) }}:
-    @if (unit(); as u) {
-      {{ rooms().length }} {{ rooms().length === 1 ? 'Raum' : 'Räume' }} in der {{ u }}. Stunde frei
-    } @else {
-      {{ rooms().length }} Räume, sortiert nach freien Stunden
-    }
-  </p>
-
-  <div class="grid-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th class="room">Raum</th>
-          @for (u of d.timegrid; track u.name) {
-            <th [class.sel]="unit() === u.name"><span>{{ u.name }}</span><small>{{ hm(u.start) }}</small></th>
-          }
-          <th class="free">frei</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (r of rooms(); track r.code) {
-          <tr>
-            <th class="room" scope="row"><a [routerLink]="['/stundenplan']" [queryParams]="{ typ: 'raum', name: r.code, datum: d.date }" [title]="'Plan von ' + r.code"><strong>{{ r.code }}</strong></a>@if (r.name && r.name !== r.code) {<small>{{ r.name }}</small>}</th>
-            @for (u of d.timegrid; track u.name) {
-              <td [class.yes]="isFree(r, u.name)" [class.sel]="unit() === u.name"
-                [attr.aria-label]="u.name + '. Stunde ' + (isFree(r, u.name) ? 'frei' : 'belegt')"></td>
-            }
-            <td class="free">{{ r.freeUnits.length }}</td>
-          </tr>
-        } @empty {
-          <tr><td [attr.colspan]="d.timegrid.length + 2" class="none">Kein passender Raum frei.</td></tr>
-        }
-      </tbody>
-    </table>
-  </div>
-} @else if (!error()) {
-  <div class="skeleton" style="height: 320px"></div>
-}
+  <p class="alert" role="alert">{{ error() }} <button class="btn small" (click)="reload.set(reload()+1)">Erneut laden</button></p>
+} @else if (data(); as d) {
+  <p class="source">@if (d.source === 'mock') { Demo-Raumpläne } @else { WebUntis } · {{ d.zone }} · Stand {{ stamp(d) }}</p>
+  @if (d.stale) { <p class="alert info">WebUntis ist gerade nicht erreichbar. Die aktuelle Belegung ist unbekannt.</p> }
+  @else if (!d.rooms.length) { <p class="alert info">Für dieses Konto liefert Untis keine Räume. Die Belegung ist unbekannt.</p> }
+  @else if (!d.timegrid.length) { <p class="alert info">Für diesen Tag liegt kein Stundenraster vor. Du kannst nach Uhrzeit suchen.</p> }
+  @if (mode() === 'tag') {
+    <label class="field day-search">Raum suchen<input type="search" placeholder="Name oder Kürzel" [ngModel]="query()" (ngModelChange)="query.set($event)"></label>
+    <section class="results"><header><h2>{{ fmt.long(d.date) }}</h2><span>{{ dayRooms().length }} Räume</span></header>
+      @for (r of dayRooms(); track r.code) {
+        <details class="room-day"><summary><strong>{{ r.code }}</strong> {{ r.name !== r.code ? r.name : '' }}
+          <small>{{ !r.known || !d.timegrid.length ? 'Stundenbelegung unbekannt' : r.freeUnits.length + ' von ' + d.timegrid.length + ' Stunden frei' }}</small></summary>
+          <ul>@for (u of d.timegrid; track u.name) {
+            <li>{{ u.name }}. Stunde · {{ hm(u.start) }}–{{ hm(u.end) }} · <b>{{ !r.known ? 'Unbekannt' : r.busyUnits.includes(u.name) ? 'Belegt' : 'Frei' }}</b></li>
+          }</ul>
+          <a routerLink="/stundenplan" [queryParams]="{ typ: 'raum', name: r.code, datum: d.date }">Raumplan öffnen</a>
+        </details>
+      } @empty { <p class="empty">Keine Räume für diese Auswahl.</p> }
+    </section>
+  } @else if (!window()) {
+    <p class="alert" role="status">{{ mode() === 'zeit' ? 'Die Endzeit muss nach der Startzeit liegen.' : 'Diese Unterrichtsstunde ist an diesem Tag nicht verfügbar.' }}</p>
+  } @else {
+    <div class="filters"><label class="field">Raum suchen<input type="search" placeholder="Name oder Kürzel" [ngModel]="query()" (ngModelChange)="query.set($event)"></label>
+      <label class="field">Belegung<select [ngModel]="filter()" (ngModelChange)="filter.set($event)"><option value="">Alle Räume</option>
+        <option>Frei</option><option>Belegt</option><option>Unbekannt</option></select></label></div>
+    <section class="results"><header><h2>{{ fmt.long(d.date) }}</h2><span aria-live="polite">{{ rows().length }} Treffer</span></header>
+      @for (r of rows(); track r.room.code) {
+        <a class="room" routerLink="/stundenplan" [queryParams]="{ typ: 'raum', name: r.room.code, datum: d.date }">
+          <span><strong>{{ r.room.code }}</strong>@if (r.room.name && r.room.name !== r.room.code) { <small>{{ r.room.name }}</small> }</span>
+          <span class="availability"><b [class]="r.status">{{ r.status }}</b>
+            @if (r.next !== null) { <small>Wieder frei ab {{ clockLabel(r.next) }}</small> }
+            @else if (r.status === 'Unbekannt') { <small>Kein bestätigter Raumplan</small> }
+          </span><sh-icon name="right" [size]="16"/>
+        </a>
+      } @empty { <p class="empty">Keine Räume für diese Auswahl.</p> }
+    </section>
+  }
+} @else { <p role="status">Raumpläne werden geladen …</p> }
